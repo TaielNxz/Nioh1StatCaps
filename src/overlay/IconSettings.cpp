@@ -68,6 +68,7 @@ bool* findSwitch(const std::string& key, IconSettings& settings) {
         {"enabled", &settings.isEnabled},
         {"icons", &settings.hasIcons},
         {"iconcolors", &settings.hasIconColors},
+        {"sharedvalues", &settings.hasSharedValues},
         {"numbercolors", &settings.hasNumberColors},
         {"numbercappedvalue", &settings.marksCappedValue},
     };

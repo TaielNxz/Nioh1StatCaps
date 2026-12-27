@@ -190,6 +190,44 @@ Shapes describeEffect(caps::Effect effect) {
     return shapes;
 }
 
+// Every stroke is two pixels thick and starts on a whole pixel with 16-pixel icons.
+Shapes describeGlyph(char glyph) {
+    const Shape upperHole = erase(box(10.5f, 7.5f, 13.5f, 10.5f, 0.6f));
+    const Shape lowerHole = erase(box(10.5f, 13.5f, 13.5f, 16.5f, 0.6f));
+    const Shape body = box(7.5f, 4.5f, 16.5f, 19.5f, 3.5f);
+    const Shape upperRing = box(7.5f, 4.5f, 16.5f, 13.5f, 3.5f);
+    const Shape lowerRing = box(7.5f, 10.5f, 16.5f, 19.5f, 3.5f);
+    const Shape topBar = box(7.5f, 4.5f, 16.5f, 7.5f);
+    const Shape lowerLeftGap = erase(box(7.0f, 13.0f, 10.5f, 15.3f));
+    switch (glyph) {
+    case '0':
+        return {body, erase(box(10.5f, 7.5f, 13.5f, 16.5f, 1.0f))};
+    case '1':
+        return {polygon({{12.8f, 4.5f}, {15.0f, 4.5f}, {15.0f, 19.5f}, {12.0f, 19.5f}, {12.0f, 8.4f}, {9.0f, 10.0f}, {9.0f, 7.0f}})};
+    case '2':
+        return {upperRing, upperHole, erase(box(7.0f, 9.0f, 17.0f, 14.0f)),
+                polygon({{13.5f, 8.9f}, {16.5f, 8.9f}, {16.5f, 11.0f}, {11.6f, 16.6f}, {7.5f, 16.6f}, {7.5f, 16.0f}, {13.5f, 10.0f}}),
+                box(7.5f, 16.5f, 16.5f, 19.5f)};
+    case '3':
+        return {upperRing, lowerRing, upperHole, lowerHole, erase(box(7.0f, 8.7f, 10.5f, 15.3f))};
+    case '4':
+        return {polygon({{11.4f, 4.5f}, {14.4f, 4.5f}, {10.6f, 13.6f}, {7.5f, 13.6f}}), box(7.5f, 13.5f, 16.5f, 16.5f),
+                box(12.0f, 9.0f, 15.0f, 19.5f)};
+    case '5':
+        return {lowerRing, lowerHole, lowerLeftGap, topBar, box(7.5f, 4.5f, 10.5f, 13.0f)};
+    case '6':
+        return {body, upperHole, lowerHole, erase(box(13.0f, 8.7f, 17.0f, 10.5f))};
+    case '7':
+        return {topBar, polygon({{13.5f, 7.4f}, {16.5f, 7.4f}, {12.4f, 19.5f}, {9.2f, 19.5f}})};
+    case '8':
+        return {upperRing, lowerRing, upperHole, lowerHole};
+    case '9':
+        return {body, upperHole, lowerHole, lowerLeftGap};
+    default:
+        return {box(10.5f, 16.5f, 13.5f, 19.5f, 0.5f)};
+    }
+}
+
 // Single-channel image with values from 0 to 1.
 struct Mask {
     int side = 0;
@@ -307,6 +345,14 @@ IconImage compose(const Shapes& shapes, std::uint32_t requestedSize) {
 
 IconImage rasterizeEffect(caps::Effect effect, std::uint32_t iconSize) {
     return compose(describeEffect(effect), iconSize);
+}
+
+IconImage rasterizeGlyph(char glyph, std::uint32_t squareSize) {
+    return compose(describeGlyph(glyph), squareSize);
+}
+
+float glyphWidth(char glyph) noexcept {
+    return (glyph == '.' ? 2.0f : glyph == '1' ? 4.0f : 6.0f) / 16.0f;
 }
 
 } // namespace nioh::statcaps::overlay

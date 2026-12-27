@@ -10,9 +10,11 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <set>
 #include <sstream>
+#include <string_view>
 
 namespace {
 
@@ -23,7 +25,8 @@ using test::FakeFramework;
 using test::FakeMemory;
 using test::require;
 
-constexpr std::size_t IconTextureCount = 10u;
+constexpr std::string_view Glyphs = "0123456789.";
+constexpr std::size_t IconTextureCount = caps::EffectCount + Glyphs.size();
 const IconSettings Defaults;
 std::filesystem::path shippedSettings;
 
@@ -250,6 +253,106 @@ void turnsEachPartOff() {
     require(firstOf(*noPower) == firstOf(*all), "The remaining icons must close the gap");
 }
 
+// The values under the icons, by row and from left to right.
+std::vector<std::string> shownValues(const Scene& scene) {
+    std::map<NiohUiTextureHandle, char> glyphs;
+    for (const auto& [handle, texture] : scene.framework.textures) {
+        for (const char glyph : Glyphs) {
+            if (texture.rgba == rasterizeGlyph(glyph, 16u).rgba) {
+                glyphs[handle] = glyph;
+            }
+        }
+    }
+    std::vector<std::string> values;
+    float previousX = 0.0f;
+    float previousY = -1.0f;
+    for (const FakeFramework::Draw& draw : scene.framework.draws) {
+        const auto found = glyphs.find(draw.texture);
+        if (found == glyphs.end()) {
+            previousY = -1.0f;
+            continue;
+        }
+        if (draw.y != previousY) {
+            values.emplace_back();
+        } else {
+            require(draw.x > previousX, "The digits must go from left to right");
+        }
+        values.back() += found->second;
+        previousX = draw.x;
+        previousY = draw.y;
+    }
+    return values;
+}
+
+void showsWhatEachStatAddsToASharedEffect() {
+    using Values = std::vector<std::string>;
+    Scene scene;
+    for (std::size_t stat = 0u; stat < 8u; ++stat) {
+        scene.setConfirmed(stat, 10);
+        scene.setPending(stat, 10);
+    }
+    for (const std::size_t column : {0x18u, 0x28u, 0x2Au, 0x30u, 0x4Cu, 0x4Eu, 0x54u, 0x56u, 0x58u, 0x5Au}) {
+        scene.writeCurve(column);
+    }
+    const auto shown = [&] {
+        scene.framework.renderFrame();
+        return shownValues(scene);
+    };
+    require(shown().empty(), "Nothing is raised");
+    scene.setPending(6u, 30); // Magic: 10 points of 4 and 10 of 2
+    require(shown().empty(), "A single raised stat already has its increase in the panel");
+    scene.setPending(7u, 11);
+    require(shown() == Values{"60", "60", "4", "4"}, "Expected onmyo power and yokai realm of both stats");
+    for (const FakeFramework::Draw& draw : scene.framework.draws) {
+        require(draw.x == std::floor(draw.x) && draw.y == std::floor(draw.y), "Digits must sit on whole pixels");
+    }
+    scene.setPending(6u, 10);
+    require(shown().empty(), "Taking the points back must remove the values");
+
+    scene.setPending(7u, 10);
+    scene.setPending(2u, 13);
+    scene.setPending(3u, 11);
+    require(shown() == Values{"1.2", "0.4"}, "The weight must have one decimal");
+    scene.setConfirmed(3u, 50);
+    scene.setPending(3u, 51);
+    for (int frame = 0; frame < 10; ++frame) {
+        scene.framework.renderFrame();
+    }
+    require(shown() == Values{"1.2", "0.0"}, "A stat that adds nothing must say so");
+}
+
+void hidesTheSharedValues() {
+    const auto run = [](const auto& change) {
+        auto scene = std::make_unique<Scene>();
+        for (const std::size_t stat : {0u, 2u, 6u, 7u}) {
+            scene->setConfirmed(stat, 10);
+            scene->setPending(stat, 20);
+        }
+        for (const std::size_t column : {0x18u, 0x28u, 0x4Cu, 0x54u, 0x58u, 0x5Au}) {
+            scene->writeCurve(column);
+        }
+        change(*scene);
+        scene->framework.renderFrame();
+        return scene;
+    };
+    const auto all = run([](Scene&) {});
+    require(shownValues(*all).size() == 6u, "Expected life, onmyo power and yokai realm");
+
+    const auto off = run([](Scene& scene) { scene.settings.hasSharedValues = false; });
+    require(shownValues(*off).empty() && off->framework.draws.size() == caps::EffectSources.size(), "Only the values");
+
+    const auto noLife = run([](Scene& scene) {
+        scene.settings.hiddenEffects[static_cast<std::size_t>(caps::Effect::Life)] = true;
+    });
+    require(shownValues(*noLife).size() == 4u, "A hidden effect must not show its value");
+
+    const auto confirming = run([](Scene& scene) { scene.memory.write(Confirm + 0x60u, std::int32_t{2}); });
+    require(shownValues(*confirming).size() == 2u, "The values must stay behind the confirmation");
+
+    const auto broken = run([](Scene& scene) { scene.setPending(2u, 100000); });
+    require(shownValues(*broken).size() == 4u, "An impossible value must not count as raised");
+}
+
 void appliesTheSizeOnlyOnce() {
     Scene scene;
     scene.settings.placement = {150, 10, -4};
@@ -278,6 +381,9 @@ void hidesOnlyWhatTheConfirmationCovers() {
     require(lower.isBehindConfirm(3u, 0u) && !lower.isBehindConfirm(1u, 0u), "Lowered icons may be covered");
     const IndicatorLayout below(1920u, 1080u, {100, 0, 400});
     require(!below.isBehindConfirm(7u, 0u), "Icons under the box are not covered");
+    require(!base.isValueBehindConfirm(3u, 0u) && base.isValueBehindConfirm(4u, 0u), "Default values");
+    const IndicatorLayout touching(1920u, 1080u, {100, 0, 25});
+    require(!touching.isBehindConfirm(3u, 0u) && touching.isValueBehindConfirm(3u, 0u), "Only the value is covered");
 }
 
 LoadedSettings parse(const std::string& text) {
@@ -291,7 +397,7 @@ bool areEqual(const IconSettings& a, const IconSettings& b) {
            a.hasNumberColors == b.hasNumberColors && a.numberFullTint == b.numberFullTint &&
            a.numberReducedTint == b.numberReducedTint && a.numberMinimalTint == b.numberMinimalTint &&
            a.numberCappedTint == b.numberCappedTint && a.isEnabled == b.isEnabled && a.hasIcons == b.hasIcons &&
-           a.hasIconColors == b.hasIconColors && a.marksCappedValue == b.marksCappedValue &&
+           a.hasIconColors == b.hasIconColors && a.hasSharedValues == b.hasSharedValues && a.marksCappedValue == b.marksCappedValue &&
            a.hiddenEffects == b.hiddenEffects && a.placement == b.placement;
 }
 
@@ -316,10 +422,10 @@ void parsesSettings() {
 }
 
 void parsesTheVisibilityAndPlacement() {
-    const LoadedSettings loaded = parse("Enabled=off\nIcons=off\nIconColors=off\nNumberCappedValue=off\n"
+    const LoadedSettings loaded = parse("Enabled=off\nIcons=off\nIconColors=off\nSharedValues=off\nNumberCappedValue=off\n"
                                         "IconSize=50\nIconOffsetX=-2000\nIconOffsetY=+15\n");
     IconSettings expected;
-    expected.isEnabled = expected.hasIcons = expected.hasIconColors = expected.marksCappedValue = false;
+    expected.isEnabled = expected.hasIcons = expected.hasIconColors = expected.hasSharedValues = expected.marksCappedValue = false;
     expected.placement = {50, -2000, 15};
     require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
 
@@ -495,6 +601,16 @@ void scalesWithTheResolution() {
     const IndicatorLayout base(1920u, 1080u);
     require(base.iconSize() == 16u && base.iconPosition(0u, 0u).x == 814 && base.iconPosition(0u, 0u).y == 165,
             "Wrong position at 1080p");
+    require(IndicatorLayout::slotOf(0u, 1u) == 0u && IndicatorLayout::slotOf(1u, 2u) == 2u &&
+                IndicatorLayout::slotOf(1u, 3u) == 1u && IndicatorLayout::slotOf(2u, 3u) == 2u,
+            "Two icons must use the outer slots");
+    require(base.valueSize() == 16u && base.valuePosition(0u, 0u).x == 814 && base.valuePosition(0u, 0u).y == 181,
+            "Wrong value at 1080p");
+    const IndicatorLayout tiny(1920u, 1080u, {50, 0, 0});
+    require(tiny.valueSize() == 12u && tiny.valuePosition(0u, 0u).x == 812, "Small icons need legible values");
+    const IndicatorLayout huge(1920u, 1080u, {200, 0, 0});
+    require(huge.valueSize() == 16u && huge.valuePosition(2u, 0u).y + 16 <= huge.iconPosition(3u, 0u).y,
+            "Values must not reach the next row");
     require(base.iconPosition(7u, 2u).x == 850 && base.iconPosition(7u, 2u).y == 550, "Wrong last icon");
     const IndicatorLayout large(3840u, 2160u);
     require(large.iconSize() == 32u && large.iconPosition(0u, 0u).x == 1628 && large.iconPosition(0u, 0u).y == 330,
@@ -506,8 +622,10 @@ void scalesWithTheResolution() {
 void drawsDistinctIconsWithinTheirCanvas() {
     for (const std::uint32_t size : {8u, 11u, 16u, 21u, 32u}) {
         std::set<std::vector<std::uint8_t>> images;
-        for (std::size_t effect = 0u; effect < IconTextureCount; ++effect) {
-            const IconImage image = rasterizeEffect(static_cast<caps::Effect>(effect), size);
+        for (std::size_t index = 0u; index < IconTextureCount; ++index) {
+            const IconImage image = index < caps::EffectCount
+                                        ? rasterizeEffect(static_cast<caps::Effect>(index), size)
+                                        : rasterizeGlyph(Glyphs[index - caps::EffectCount], size);
             require(image.width == size + 2u * image.padding && image.height == image.width &&
                         image.rgba.size() == image.width * image.height * 4u,
                     "Wrong image size");
@@ -520,7 +638,8 @@ void drawsDistinctIconsWithinTheirCanvas() {
                     require(!isEdge || pixel[3] < 24u, "Icon or shadow cut at the edge, size " + std::to_string(size));
                 }
             }
-            require(lightPixels > 0, "Empty icon");
+            // The decimal point is a single blurred pixel below 720p.
+            require(lightPixels > 0 || (index + 1u == IconTextureCount && size < 11u), "Empty icon");
             images.insert(image.rgba);
         }
         require(images.size() == IconTextureCount, "Two icons are identical");
@@ -546,6 +665,8 @@ int main(int argc, char** argv) {
                            {"draws icons without the panel", drawsIconsWithoutThePanel},
                            {"parses settings", parsesSettings},
                            {"turns each part off", turnsEachPartOff},
+                           {"shows what each stat adds to a shared effect", showsWhatEachStatAddsToASharedEffect},
+                           {"hides the shared values", hidesTheSharedValues},
                            {"applies the size only once", appliesTheSizeOnlyOnce},
                            {"hides only what the confirmation covers", hidesOnlyWhatTheConfirmationCovers},
                            {"parses the visibility and placement", parsesTheVisibilityAndPlacement},

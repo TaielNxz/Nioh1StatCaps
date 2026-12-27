@@ -44,6 +44,9 @@ public:
     // effects only grow every few points.
     int nextPointGain(std::size_t statValue) const noexcept;
 
+    // Exact change that raising the stat from one value to another brings.
+    int gainBetween(std::size_t from, std::size_t to) const noexcept;
+
     // First higher value with a worse band, or the limit if there is none.
     std::size_t bandEndsAt(std::size_t statValue) const noexcept;
 

@@ -1,10 +1,12 @@
 #include "overlay/IndicatorOverlay.h"
 
 #include "overlay/IconRaster.h"
-#include "overlay/IndicatorLayout.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <exception>
+#include <string_view>
 #include <utility>
 
 namespace nioh::statcaps::overlay {
@@ -13,6 +15,36 @@ namespace {
 
 constexpr int RetryFrames = 60;
 constexpr int MaxReports = 200;
+constexpr std::string_view ValueGlyphs = "0123456789.";
+constexpr float GlyphGap = 2.0f / 16.0f; // As a fraction of the value's square
+
+using RaisedStats = std::array<bool, game::StatCount>;
+
+RaisedStats findRaisedStats(const diagnostic::MenuStats& stats, const ConfirmedStats::Stats& confirmed) noexcept {
+    RaisedStats raised{};
+    for (std::size_t stat = 0u; stat < raised.size(); ++stat) {
+        raised[stat] = stats.pending[stat] > confirmed[stat] && stats.pending[stat] <= stats.statLimit;
+    }
+    return raised;
+}
+
+// With a single stat raised, the panel on the right already shows what it adds.
+bool isSharedByRaisedStats(caps::Effect effect, const RaisedStats& raised) noexcept {
+    int count = 0;
+    for (const caps::EffectSource& source : caps::EffectSources) {
+        count += source.effect == effect && raised[static_cast<std::size_t>(source.stat)] ? 1 : 0;
+    }
+    return count > 1;
+}
+
+// As the game's panel shows it: the weight is stored in tenths.
+std::string formatGain(caps::Effect effect, int gain) {
+    const std::string digits = std::to_string(gain < 0 ? 0 : gain);
+    if (effect != caps::Effect::EquipWeight) {
+        return digits;
+    }
+    return (digits.size() > 1u ? digits.substr(0u, digits.size() - 1u) : "0") + "." + digits.back();
+}
 
 } // namespace
 
@@ -77,7 +109,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         return;
     }
     // Done before the menu opens, so that opening it does not cause a hitch.
-    if (!prepareIcons(IndicatorLayout(width, height, settings.placement).iconSize())) {
+    if (!prepareIcons(IndicatorLayout(width, height, settings.placement))) {
         framesUntilRetry = RetryFrames;
         return;
     }
@@ -96,7 +128,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
     if (curves.empty()) {
         settings = loadSettings();
         // Only a new size in the file makes this create them again.
-        if (!prepareIcons(IndicatorLayout(width, height, settings.placement).iconSize())) {
+        if (!prepareIcons(IndicatorLayout(width, height, settings.placement))) {
             framesUntilRetry = RetryFrames;
             return;
         }
@@ -123,11 +155,13 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
                 std::to_string(stats.statLimit) + (isHelpShown ? ", dimmed by the help" : isConfirmShown ? ", behind the confirmation" : ""));
 }
 
-bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
+bool IndicatorOverlay::prepareIcons(const IndicatorLayout& layout) {
+    const std::uint32_t iconSize = layout.iconSize();
+    const std::uint32_t valueSize = layout.valueSize();
     // The framework drops every texture if it loses the graphics device.
     NiohUiTextureInfoV1 info{};
     info.struct_size = sizeof(info);
-    if (iconSize == currentIconSize && !effectIcons.empty() &&
+    if (iconSize == currentIconSize && valueSize == currentValueSize && !effectIcons.empty() &&
         api.get_texture_info(effectIcons.back().texture, &info) != 0u) {
         return true;
     }
@@ -135,16 +169,17 @@ bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
         return false;
     }
     releaseIcons();
-    if (!createIcons(iconSize)) {
+    if (!createIcons(iconSize, valueSize)) {
         releaseIcons();
         reportState("ERROR: icons could not be created");
         return false;
     }
     currentIconSize = iconSize;
+    currentValueSize = valueSize;
     return true;
 }
 
-bool IndicatorOverlay::createIcons(std::uint32_t iconSize) {
+bool IndicatorOverlay::createIcons(std::uint32_t iconSize, std::uint32_t valueSize) {
     const auto createIcon = [this](const IconImage& image) {
         return Icon{api.create_texture_rgba(image.width, image.height, image.rgba.data()), image.width, image.padding};
     };
@@ -154,15 +189,24 @@ bool IndicatorOverlay::createIcons(std::uint32_t iconSize) {
             return false;
         }
     }
+    for (const char glyph : ValueGlyphs) {
+        glyphIcons.push_back(createIcon(rasterizeGlyph(glyph, valueSize)));
+        if (glyphIcons.back().texture == 0u) {
+            return false;
+        }
+    }
     return true;
 }
 
 void IndicatorOverlay::releaseIcons() noexcept {
-    for (const Icon& icon : effectIcons) {
-        api.release_texture(icon.texture);
+    for (std::vector<Icon>* const icons : {&effectIcons, &glyphIcons}) {
+        for (const Icon& icon : *icons) {
+            api.release_texture(icon.texture);
+        }
+        icons->clear();
     }
-    effectIcons.clear();
     currentIconSize = 0u;
+    currentValueSize = 0u;
 }
 
 // The table and the settings are read again each time the menu opens.
@@ -207,6 +251,12 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
     api.draw_get_viewport(context, &width, &height);
     const IndicatorLayout layout(width, height, settings.placement);
 
+    std::array<std::size_t, game::StatCount> iconsInRow{};
+    for (const caps::EffectSource& source : caps::EffectSources) {
+        iconsInRow[static_cast<std::size_t>(source.stat)] += settings.isShown(source.effect) ? 1u : 0u;
+    }
+    const ConfirmedStats::Stats& confirmed = confirmedStats.values();
+    const RaisedStats raised = findRaisedStats(stats, confirmed);
     std::array<std::size_t, game::StatCount> drawnEffects{};
     for (std::size_t index = 0u; index < caps::EffectSources.size(); ++index) {
         const caps::EffectSource& source = caps::EffectSources[index];
@@ -214,16 +264,42 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
             continue; // The next icons of the row take its place
         }
         const auto stat = static_cast<std::size_t>(source.stat);
-        const std::size_t column = drawnEffects[stat]++;
-        const PixelPosition position = layout.iconPosition(stat, column);
+        const std::size_t slot = IndicatorLayout::slotOf(drawnEffects[stat]++, iconsInRow[stat]);
+        const PixelPosition position = layout.iconPosition(stat, slot);
         const std::int32_t value = stats.pending[stat];
-        const bool isCovered = isConfirmVisible && layout.isBehindConfirm(stat, column);
-        if (isCovered || value <= 0 || value > stats.statLimit) {
+        if (value <= 0 || value > stats.statLimit) {
             continue;
         }
         const caps::CapBand band = curves[index].bandAt(static_cast<std::size_t>(value));
-        drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y,
-                 dimmer.apply(settings.tintFor(band, value > confirmedStats.values()[stat])));
+        const std::uint32_t tint = dimmer.apply(settings.tintFor(band, raised[stat]));
+        if (!isConfirmVisible || !layout.isBehindConfirm(stat, slot)) {
+            drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y, tint);
+        }
+        if (settings.hasSharedValues && raised[stat] && isSharedByRaisedStats(source.effect, raised) &&
+            (!isConfirmVisible || !layout.isValueBehindConfirm(stat, slot))) {
+            const int gain = curves[index].gainBetween(static_cast<std::size_t>(std::max(confirmed[stat], 0)),
+                                                       static_cast<std::size_t>(value));
+            drawValue(context, formatGain(source.effect, gain), layout.valuePosition(stat, slot), tint);
+        }
+    }
+}
+
+void IndicatorOverlay::drawValue(NiohUiDrawContext* context,
+                                 const std::string& value,
+                                 PixelPosition square,
+                                 std::uint32_t tint) const {
+    const float size = static_cast<float>(currentValueSize);
+    float width = -GlyphGap;
+    for (const char glyph : value) {
+        width += glyphWidth(glyph) + GlyphGap;
+    }
+    float center = (1.0f - width) / 2.0f;
+    for (const char glyph : value) {
+        const float half = glyphWidth(glyph) / 2.0f;
+        center += half;
+        const int x = square.x + static_cast<int>(std::lround((center - 0.5f) * size));
+        drawIcon(context, glyphIcons[ValueGlyphs.find(glyph)], x, square.y, tint);
+        center += half + GlyphGap;
     }
 }
 

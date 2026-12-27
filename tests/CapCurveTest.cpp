@@ -52,6 +52,14 @@ void includesExactThresholds() {
     requireBand(curve, 50u, CapBand::Minimal);
 }
 
+void addsTheGainOfARaise() {
+    const CapCurve curve(makeValues({{20u, 8}, {40u, 4}, {99u, 0}}), 99u);
+    require(curve.gainBetween(5u, 20u) == 120 && curve.gainBetween(19u, 21u) == 12, "Wrong sum");
+    require(curve.gainBetween(40u, 99u) == 0 && curve.gainBetween(10u, 10u) == 0, "Nothing is gained there");
+    require(curve.gainBetween(0u, 6u) == 8 && curve.gainBetween(39u, 500u) == 4, "Values outside the curve");
+    require(curve.gainBetween(30u, 10u) == 0 && CapCurve({}, 99u).gainBetween(5u, 50u) == 0, "Invalid ranges");
+}
+
 void doesNotMistakeAPauseForACap() {
     std::vector<std::uint16_t> values = makeValues({{20u, 2}});
     while (values.size() <= 99u) {
@@ -138,6 +146,7 @@ void listsEachColumnOnce() {
 int main() {
     return test::runTests({{"classifies the four bands", classifiesTheFourBands},
                            {"includes exact thresholds", includesExactThresholds},
+                           {"adds the gain of a raise", addsTheGainOfARaise},
                            {"does not mistake a pause for a cap", doesNotMistakeAPauseForACap},
                            {"ignores rounding noise", ignoresRoundingNoise},
                            {"tolerates a single generous point", toleratesASingleGenerousPoint},

@@ -26,6 +26,7 @@ struct IconSettings {
     bool isEnabled = true;
     bool hasIcons = true;
     bool hasIconColors = true;
+    bool hasSharedValues = true; // What each raised stat adds to an effect they share
     std::array<bool, caps::EffectCount> hiddenEffects{};
     IconPlacement placement;
 

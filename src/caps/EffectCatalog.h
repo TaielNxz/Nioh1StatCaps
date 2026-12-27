@@ -34,7 +34,9 @@ struct EffectSource {
 };
 
 // Checked against the game's menu on 2026-12-27. Attack (depends on the weapon)
-// and paralysis resistance (origin unknown) are left out on purpose.
+// and paralysis resistance (origin unknown) are left out on purpose. The order is
+// that of the icons: with three in a row, the one no other stat shares goes in the
+// middle, to leave room for the values under the other two.
 constexpr std::array<EffectSource, 16> EffectSources{{
     {Stat::Body, Effect::Life, 0x18u},
     {Stat::Heart, Effect::Ki, 0x20u},
@@ -49,8 +51,8 @@ constexpr std::array<EffectSource, 16> EffectSources{{
     {Stat::Magic, Effect::OnmyoPower, 0x4Cu},
     {Stat::Magic, Effect::OnmyoCapacity, 0x4Eu},
     {Stat::Magic, Effect::YokaiRealmResistance, 0x54u},
-    {Stat::Spirit, Effect::GuardianSpiritBond, 0x56u},
     {Stat::Spirit, Effect::OnmyoPower, 0x58u},
+    {Stat::Spirit, Effect::GuardianSpiritBond, 0x56u},
     {Stat::Spirit, Effect::YokaiRealmResistance, 0x5Au},
 }};
 

@@ -20,4 +20,10 @@ struct IconImage {
 // iconSize is the side of the icon in pixels, without its outline and shadow.
 IconImage rasterizeEffect(caps::Effect effect, std::uint32_t iconSize);
 
+// A digit or a decimal point, centred in a square of that side.
+IconImage rasterizeGlyph(char glyph, std::uint32_t squareSize);
+
+// Width of that glyph, as a fraction of the square's side.
+float glyphWidth(char glyph) noexcept;
+
 } // namespace nioh::statcaps::overlay

@@ -31,11 +31,23 @@ public:
 
     std::uint32_t iconSize() const noexcept;
 
-    // Top-left corner of the icon, without its outline and shadow.
-    PixelPosition iconPosition(std::size_t statIndex, std::size_t effectIndex) const noexcept;
+    // Side of the square that holds a value. It follows the icons only from 75 % to
+    // 100 %: smaller digits are not legible and larger ones reach the next row.
+    std::uint32_t valueSize() const noexcept;
 
-    // True if the confirmation box covers any part of the icon.
-    bool isBehindConfirm(std::size_t statIndex, std::size_t effectIndex) const noexcept;
+    // Each row has three slots. Two icons use the outer ones, so that there is room
+    // for a value under each.
+    static std::size_t slotOf(std::size_t iconIndex, std::size_t iconsInRow) noexcept;
+
+    // Top-left corner of the icon, without its outline and shadow.
+    PixelPosition iconPosition(std::size_t statIndex, std::size_t slot) const noexcept;
+
+    // Top-left corner of the value's square, centred right under the icon.
+    PixelPosition valuePosition(std::size_t statIndex, std::size_t slot) const noexcept;
+
+    // True if the confirmation box covers any part of the icon, or of its value.
+    bool isBehindConfirm(std::size_t statIndex, std::size_t slot) const noexcept;
+    bool isValueBehindConfirm(std::size_t statIndex, std::size_t slot) const noexcept;
 
 private:
     struct ReferencePoint {
@@ -44,10 +56,15 @@ private:
     };
 
     // Top-left corner on a 1920 x 1080 screen.
-    ReferencePoint referencePosition(std::size_t statIndex, std::size_t effectIndex) const noexcept;
+    ReferencePoint referencePosition(std::size_t statIndex, std::size_t slot) const noexcept;
+
+    ReferencePoint referenceValuePosition(std::size_t statIndex, std::size_t slot) const noexcept;
+    PixelPosition toPixels(ReferencePoint point) const noexcept;
+    std::uint32_t sizeInPixels(float size) const noexcept;
 
     IconPlacement placement;
     float referenceSize = 0.0f;
+    float referenceValueSize = 0.0f;
     float scale = 0.0f;
     float originX = 0.0f;
     float originY = 0.0f;

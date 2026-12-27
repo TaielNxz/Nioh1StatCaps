@@ -1,6 +1,7 @@
 #include "caps/CapCurve.h"
 
 #include <algorithm>
+#include <numeric>
 
 namespace nioh::statcaps::caps {
 
@@ -95,6 +96,12 @@ CapBand CapCurve::bandAt(std::size_t statValue) const noexcept {
 int CapCurve::nextPointGain(std::size_t statValue) const noexcept {
     const std::size_t index = indexOf(statValue);
     return index < gains.size() ? gains[index] : 0;
+}
+
+int CapCurve::gainBetween(std::size_t from, std::size_t to) const noexcept {
+    const std::size_t first = std::min(indexOf(from), gains.size());
+    const std::size_t last = std::clamp(indexOf(to), first, gains.size());
+    return std::accumulate(gains.begin() + first, gains.begin() + last, 0);
 }
 
 std::size_t CapCurve::bandEndsAt(std::size_t statValue) const noexcept {

@@ -53,7 +53,9 @@ A la derecha del «+1» aparece un icono por efecto, en este orden:
 | Habilidad | Potencia de ninjutsu (un shuriken), Pulso de Ki |
 | Destreza | Potencia de ninjutsu, capacidad de ninjutsu (dos shuriken) |
 | Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (escudo con calavera) |
-| Espíritu | Vínculo con el espíritu guardián (magatama), potencia onmyo, reino yokai |
+| Espíritu | Potencia onmyo, vínculo con el espíritu guardián (magatama), reino yokai |
+
+Al subir a la vez dos estadísticas que comparten un efecto, debajo de cada icono aparece cuánto aporta la suya con los puntos añadidos, del mismo color. Un 0 indica que esa estadística no suma nada. Si se sube una sola no se muestra, porque es el aumento del panel derecho. El peso va con un decimal, como en el menú. Los números siguen a `IconSize` solo entre el 75 % y el 100 %, para que se lean y no tapen la fila siguiente.
 
 Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de su lista, y el amarillo de la rareza «poco común»), más apagados para que un icono relleno no destaque más que los números.
 
@@ -82,9 +84,10 @@ Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su
 | `Enabled` | Todo el mod |
 | `Icons` | Los iconos |
 | `IconColors` | El color de los iconos. En `Off` quedan con `IdleColor` |
+| `SharedValues` | Los aportes debajo de los iconos cuando se comparte un efecto. Necesita `Icons` |
 | `NumberColors` | El color de los números del panel derecho |
 | `NumberCappedValue` | El rojo en el valor actual cuando el efecto ya no aumenta. Necesita `NumberColors` |
-| `ShowLife`, `ShowKi`, `ShowEquipWeight`, `ShowKiPulse`, `ShowNinjutsuPower`, `ShowNinjutsuCapacity`, `ShowOnmyoPower`, `ShowOnmyoCapacity`, `ShowGuardianSpiritBond`, `ShowYokaiRealmResistance` | Cada efecto: su icono y el color de su número. Los demás iconos de la fila ocupan el hueco |
+| `ShowLife`, `ShowKi`, `ShowEquipWeight`, `ShowKiPulse`, `ShowNinjutsuPower`, `ShowNinjutsuCapacity`, `ShowOnmyoPower`, `ShowOnmyoCapacity`, `ShowGuardianSpiritBond`, `ShowYokaiRealmResistance` | Cada efecto: su icono, su aporte y el color de su número. Los demás iconos de la fila ocupan el hueco |
 
 **Aspecto**
 

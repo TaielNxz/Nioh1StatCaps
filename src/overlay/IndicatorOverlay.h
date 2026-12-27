@@ -8,6 +8,7 @@
 #include "overlay/ConfirmedStats.h"
 #include "overlay/MenuDimmer.h"
 #include "overlay/IconSettings.h"
+#include "overlay/IndicatorLayout.h"
 #include "overlay/NumberColors.h"
 
 #include <cstdint>
@@ -49,12 +50,13 @@ private:
     static void __cdecl onRender(NiohUiDrawContext* context, const NiohUiGameContext* game, void* self) noexcept;
 
     void render(NiohUiDrawContext* context, const NiohUiGameContext& game);
-    bool prepareIcons(std::uint32_t iconSize);
-    bool createIcons(std::uint32_t iconSize);
+    bool prepareIcons(const IndicatorLayout& layout);
+    bool createIcons(std::uint32_t iconSize, std::uint32_t valueSize);
     void releaseIcons() noexcept;
     bool prepareCurves(std::size_t statLimit);
     void updateNumbers(const diagnostic::MenuStats& stats);
     void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats, bool isConfirmVisible);
+    void drawValue(NiohUiDrawContext* context, const std::string& value, PixelPosition square, std::uint32_t tint) const;
     void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
     void reportState(const std::string& state);
 
@@ -66,7 +68,9 @@ private:
     Clock clock;
 
     std::vector<Icon> effectIcons;
+    std::vector<Icon> glyphIcons; // In the order of ValueGlyphs
     std::uint32_t currentIconSize = 0u;
+    std::uint32_t currentValueSize = 0u;
     std::vector<caps::CapCurve> curves;
     std::size_t curvesLimit = 0u;
     IconSettings settings;
