@@ -15,8 +15,10 @@ function(statcaps_configure target)
     endif()
 endfunction()
 
-# Game-independent capture rules and report format.
+# Game-independent capture rules, report format and cap calculation.
 add_library(StatCapsCore STATIC
+    src/caps/CapCurve.cpp
+    src/caps/EffectCatalog.cpp
     src/diagnostic/CaptureReport.cpp
     src/diagnostic/LevelUpCapture.cpp)
 target_include_directories(StatCapsCore PUBLIC src)
@@ -36,6 +38,16 @@ target_link_libraries(Nioh1StatCapsDiagnostic PRIVATE StatCapsNative)
 statcaps_configure(Nioh1StatCapsDiagnostic)
 
 if(BUILD_TESTING)
+    # Local aids. They need a captured table, so they are not part of CTest.
+    add_executable(CapReport tools/CapReport.cpp)
+    target_link_libraries(CapReport PRIVATE StatCapsCore)
+    statcaps_configure(CapReport)
+
+    add_executable(CapCurveTest tests/CapCurveTest.cpp)
+    target_link_libraries(CapCurveTest PRIVATE StatCapsCore)
+    statcaps_configure(CapCurveTest)
+    add_test(NAME CapCurveTest COMMAND CapCurveTest)
+
     add_executable(LevelUpCaptureTest tests/LevelUpCaptureTest.cpp)
     target_link_libraries(LevelUpCaptureTest PRIVATE StatCapsCore)
     statcaps_configure(LevelUpCaptureTest)
