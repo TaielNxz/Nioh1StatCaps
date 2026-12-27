@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <fstream>
+#include <optional>
 #include <string_view>
 #include <utility>
 
 namespace nioh::statcaps::overlay {
 
 namespace {
+
+constexpr int MaxOffset = 2000;
 
 std::string normalize(std::string_view text) {
     constexpr std::string_view blanks = " \t\r";
@@ -46,6 +49,46 @@ bool parseSwitch(const std::string& value, bool& isOn) {
     return true;
 }
 
+bool parseNumber(const std::string& value, int lowest, int highest, int& number) {
+    const std::size_t digits = value.find_first_not_of("+-") == 1u ? 1u : 0u;
+    if (value.size() == digits || value.size() > digits + 4u ||
+        value.find_first_not_of("0123456789", digits) != std::string::npos) {
+        return false;
+    }
+    const int parsed = std::stoi(value);
+    if (parsed < lowest || parsed > highest) {
+        return false;
+    }
+    number = parsed;
+    return true;
+}
+
+bool* findSwitch(const std::string& key, IconSettings& settings) {
+    const std::pair<std::string_view, bool*> switches[]{
+        {"enabled", &settings.isEnabled},
+        {"icons", &settings.hasIcons},
+        {"iconcolors", &settings.hasIconColors},
+        {"numbercolors", &settings.hasNumberColors},
+        {"numbercappedvalue", &settings.marksCappedValue},
+    };
+    for (const auto& [name, isOn] : switches) {
+        if (name == key) {
+            return isOn;
+        }
+    }
+    return nullptr;
+}
+
+// Empty for any other key.
+std::optional<std::size_t> findEffect(const std::string& key) {
+    constexpr std::array<std::string_view, caps::EffectCount> Names{
+        "showlife",          "showki",         "showequipweight",   "showkipulse",            "showninjutsupower",
+        "showninjutsucapacity", "showonmyopower", "showonmyocapacity", "showguardianspiritbond", "showyokairealmresistance"};
+    const auto found = std::find(Names.begin(), Names.end(), key);
+    return found == Names.end() ? std::nullopt
+                                : std::optional<std::size_t>(static_cast<std::size_t>(found - Names.begin()));
+}
+
 std::uint32_t* findTint(const std::string& key, IconSettings& settings) {
     const std::pair<std::string_view, std::uint32_t*> tints[]{
         {"idlecolor", &settings.idleTint},
@@ -76,8 +119,23 @@ bool applyLine(const std::string& line, IconSettings& settings) {
     if (key == "colormode") {
         return parseColorMode(value, settings.colorMode);
     }
-    if (key == "numbercolors") {
-        return parseSwitch(value, settings.hasNumberColors);
+    if (key == "iconsize") {
+        return parseNumber(value, 50, 200, settings.placement.sizePercent);
+    }
+    if (key == "iconoffsetx") {
+        return parseNumber(value, -MaxOffset, MaxOffset, settings.placement.offsetX);
+    }
+    if (key == "iconoffsety") {
+        return parseNumber(value, -MaxOffset, MaxOffset, settings.placement.offsetY);
+    }
+    if (bool* const isOn = findSwitch(key, settings)) {
+        return parseSwitch(value, *isOn);
+    }
+    if (const std::optional<std::size_t> effect = findEffect(key)) {
+        bool isShown = true;
+        const bool isValid = parseSwitch(value, isShown);
+        settings.hiddenEffects[*effect] = isValid ? !isShown : settings.hiddenEffects[*effect];
+        return isValid;
     }
     std::uint32_t* const tint = findTint(key, settings);
     return tint != nullptr && parseColor(value, *tint);
@@ -86,7 +144,7 @@ bool applyLine(const std::string& line, IconSettings& settings) {
 } // namespace
 
 std::uint32_t IconSettings::tintFor(caps::CapBand band, bool isRaised) const noexcept {
-    if (colorMode == ColorMode::WhenRaised && !isRaised) {
+    if (!hasIconColors || (colorMode == ColorMode::WhenRaised && !isRaised)) {
         return idleTint;
     }
     switch (band) {

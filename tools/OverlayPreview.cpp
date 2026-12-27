@@ -44,8 +44,8 @@ void blend(std::vector<float>& canvas, std::uint32_t canvasWidth, const test::Fa
 
 int main(int argc, char** argv) {
     std::vector<std::uint8_t> table;
-    if ((argc != 21 && argc != 22) || !tools::loadTable(argv[1], table)) {
-        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 pending> <8 confirmed> [help|confirm]\n";
+    if (argc < 21 || argc > 23 || !tools::loadTable(argv[1], table)) {
+        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 pending> <8 confirmed> [help|confirm|menu] [settings.ini]\n";
         return 2;
     }
     test::FakeMemory memory = makeGame();
@@ -58,8 +58,9 @@ int main(int argc, char** argv) {
                      std::int32_t{std::atoi(argv[13 + stat])});
     }
 
-    if (argc == 22) {
-        memory.write((std::string(argv[21]) == "confirm" ? Confirm : Help) + 0x60u, std::int32_t{2});
+    const std::string window = argc > 21 ? argv[21] : "menu";
+    if (window != "menu") {
+        memory.write((window == "confirm" ? Confirm : Help) + 0x60u, std::int32_t{2});
     }
 
     test::FakeFramework framework;
@@ -68,7 +69,10 @@ int main(int argc, char** argv) {
     const FakeColorWriter writer(memory);
     overlay::IndicatorOverlay indicators(framework.api, memory, writer, ImageBase,
                                          [](const std::string& line) { std::cout << line << "\n"; },
-                                         [] { return overlay::IconSettings{}; });
+                                         [=] {
+                                             return argc == 23 ? overlay::loadIconSettings(argv[22]).settings
+                                                               : overlay::IconSettings{};
+                                         });
     indicators.registerSurface();
     framework.renderFrame();
 

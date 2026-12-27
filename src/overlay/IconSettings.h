@@ -1,7 +1,10 @@
 #pragma once
 
 #include "caps/CapCurve.h"
+#include "caps/EffectCatalog.h"
+#include "overlay/IndicatorLayout.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <istream>
@@ -20,6 +23,12 @@ constexpr std::uint32_t packColor(std::uint32_t red, std::uint32_t green, std::u
 // filled icon stands out more than thin text of the same colour. The idle one is
 // slightly darker than the menu's text for the same reason.
 struct IconSettings {
+    bool isEnabled = true;
+    bool hasIcons = true;
+    bool hasIconColors = true;
+    std::array<bool, caps::EffectCount> hiddenEffects{};
+    IconPlacement placement;
+
     ColorMode colorMode = ColorMode::WhenRaised;
     std::uint32_t idleTint = packColor(222u, 220u, 214u);
     std::uint32_t fullTint = packColor(96u, 178u, 108u);
@@ -29,11 +38,13 @@ struct IconSettings {
 
     // The panel's numbers are thin text, so they use the game's colours unmuted.
     bool hasNumberColors = true;
+    bool marksCappedValue = true; // The current value, when it does not grow
     std::uint32_t numberFullTint = packColor(75u, 240u, 102u);
     std::uint32_t numberReducedTint = packColor(255u, 224u, 100u);
     std::uint32_t numberMinimalTint = packColor(255u, 152u, 51u);
     std::uint32_t numberCappedTint = packColor(255u, 100u, 100u);
 
+    bool isShown(caps::Effect effect) const noexcept { return !hiddenEffects[static_cast<std::size_t>(effect)]; }
     std::uint32_t tintFor(caps::CapBand band, bool isRaised) const noexcept;
     std::uint32_t numberTintFor(caps::CapBand band) const noexcept;
 };

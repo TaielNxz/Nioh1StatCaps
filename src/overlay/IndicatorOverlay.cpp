@@ -77,7 +77,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         return;
     }
     // Done before the menu opens, so that opening it does not cause a hitch.
-    if (!prepareIcons(IndicatorLayout(width, height).iconSize())) {
+    if (!prepareIcons(IndicatorLayout(width, height, settings.placement).iconSize())) {
         framesUntilRetry = RetryFrames;
         return;
     }
@@ -95,12 +95,21 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
     confirmedStats.update(stats.confirmed);
     if (curves.empty()) {
         settings = loadSettings();
+        // Only a new size in the file makes this create them again.
+        if (!prepareIcons(IndicatorLayout(width, height, settings.placement).iconSize())) {
+            framesUntilRetry = RetryFrames;
+            return;
+        }
     }
     if (!prepareCurves(static_cast<std::size_t>(stats.statLimit))) {
         framesUntilRetry = RetryFrames;
         return;
     }
     updateNumbers(stats);
+    if (!settings.isEnabled || !settings.hasIcons) {
+        reportState(settings.isEnabled ? "hidden: icons off in the settings" : "hidden: mod off in the settings");
+        return;
+    }
     if (game.is_common_window_open != 0u || game.is_pause_menu_open != 0u) {
         reportState(game.is_common_window_open != 0u ? "hidden: game dialog open" : "hidden: pause menu open");
         return;
@@ -178,12 +187,12 @@ bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
 void IndicatorOverlay::updateNumbers(const diagnostic::MenuStats& stats) {
     NumberColors::EffectTints tints;
     std::array<bool, caps::EffectCount> capped{};
-    if (settings.hasNumberColors) {
+    if (settings.isEnabled && settings.hasNumberColors) {
         const EffectBands bands = bandsOfRaisedStats(curves, stats, confirmedStats.values());
         for (std::size_t effect = 0u; effect < bands.size(); ++effect) {
-            if (bands[effect]) {
+            if (bands[effect] && settings.isShown(static_cast<caps::Effect>(effect))) {
                 tints[effect] = settings.numberTintFor(*bands[effect]);
-                capped[effect] = *bands[effect] == caps::CapBand::Capped;
+                capped[effect] = settings.marksCappedValue && *bands[effect] == caps::CapBand::Capped;
             }
         }
     }
@@ -196,15 +205,19 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
     std::uint32_t width = 0u;
     std::uint32_t height = 0u;
     api.draw_get_viewport(context, &width, &height);
-    const IndicatorLayout layout(width, height);
+    const IndicatorLayout layout(width, height, settings.placement);
 
     std::array<std::size_t, game::StatCount> drawnEffects{};
     for (std::size_t index = 0u; index < caps::EffectSources.size(); ++index) {
         const caps::EffectSource& source = caps::EffectSources[index];
+        if (!settings.isShown(source.effect)) {
+            continue; // The next icons of the row take its place
+        }
         const auto stat = static_cast<std::size_t>(source.stat);
-        const PixelPosition position = layout.iconPosition(stat, drawnEffects[stat]++);
+        const std::size_t column = drawnEffects[stat]++;
+        const PixelPosition position = layout.iconPosition(stat, column);
         const std::int32_t value = stats.pending[stat];
-        const bool isCovered = isConfirmVisible && IndicatorLayout::isBehindConfirm(stat);
+        const bool isCovered = isConfirmVisible && layout.isBehindConfirm(stat, column);
         if (isCovered || value <= 0 || value > stats.statLimit) {
             continue;
         }

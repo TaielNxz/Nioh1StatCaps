@@ -7,8 +7,10 @@
 #include "overlay/IndicatorLayout.h"
 #include "overlay/IndicatorOverlay.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <memory>
 #include <set>
 #include <sstream>
 
@@ -190,6 +192,94 @@ void drawsIconsWithoutThePanel() {
     require(scene.numberLog.size() == 1u, "An unknown panel must be reported once");
 }
 
+void turnsEachPartOff() {
+    // Magic is raised far beyond the last growth, so its row says "capped".
+    const auto run = [](const auto& change) {
+        auto scene = std::make_unique<Scene>();
+        addPanel(scene->memory);
+        for (const std::size_t column : {0x4Cu, 0x4Eu, 0x54u}) {
+            scene->writeCurve(column);
+        }
+        scene->setPending(6u, 50);
+        setVisible(scene->memory, 0x79u, true); // Onmyo power grows, onmyo capacity does not
+        setVisible(scene->memory, 0x8Fu, true);
+        change(scene->settings);
+        scene->framework.renderFrame();
+        return scene;
+    };
+    const auto countColored = [](const Scene& scene) {
+        const auto& draws = scene.framework.draws;
+        return std::count_if(draws.begin(), draws.end(), [](const auto& draw) { return draw.tint != Defaults.idleTint; });
+    };
+    const auto isRed = [](const Scene& scene, std::uint32_t component) {
+        return colorOf(scene.memory, component) == Defaults.numberCappedTint;
+    };
+
+    const auto all = run([](IconSettings&) {});
+    require(countColored(*all) == 3 && isRed(*all, 0x79u) && isRed(*all, 0x8Fu) && isRed(*all, 0x64u), "Wrong scene");
+
+    const auto disabled = run([](IconSettings& settings) { settings.isEnabled = false; });
+    require(disabled->framework.draws.empty() && disabled->writer.writes == 0, "Off must hide everything");
+    require(disabled->log.back() == "hidden: mod off in the settings", "Wrong log");
+
+    const auto noIcons = run([](IconSettings& settings) { settings.hasIcons = false; });
+    require(noIcons->framework.draws.empty() && isRed(*noIcons, 0x79u), "Only the icons must disappear");
+
+    const auto noIconColors = run([](IconSettings& settings) {
+        settings.hasIconColors = false;
+        settings.colorMode = ColorMode::Always;
+    });
+    require(noIconColors->framework.draws.size() == caps::EffectSources.size() && countColored(*noIconColors) == 0 &&
+                isRed(*noIconColors, 0x79u),
+            "Only the icons must lose their colour");
+
+    const auto noCapped = run([](IconSettings& settings) { settings.marksCappedValue = false; });
+    require(!isRed(*noCapped, 0x64u) && isRed(*noCapped, 0x79u) && countColored(*noCapped) == 3,
+            "Only the value that does not grow must stay white");
+
+    const auto noPower = run([](IconSettings& settings) {
+        settings.hiddenEffects[static_cast<std::size_t>(caps::Effect::OnmyoPower)] = true;
+    });
+    require(noPower->framework.draws.size() == caps::EffectSources.size() - 2u && !isRed(*noPower, 0x79u) &&
+                isRed(*noPower, 0x64u),
+            "One effect must disappear from both stats and from the panel");
+    const auto isMagicRow = [](const auto& draw) { return draw.tint != Defaults.idleTint; };
+    const auto firstOf = [&](const Scene& scene) {
+        return std::find_if(scene.framework.draws.begin(), scene.framework.draws.end(), isMagicRow)->x;
+    };
+    require(firstOf(*noPower) == firstOf(*all), "The remaining icons must close the gap");
+}
+
+void appliesTheSizeOnlyOnce() {
+    Scene scene;
+    scene.settings.placement = {150, 10, -4};
+    scene.framework.renderFrame();
+    const FakeFramework::Draw first = scene.framework.draws.front();
+    const IconImage expected = rasterizeEffect(caps::Effect::Life, 24u);
+    require(first.width == static_cast<float>(expected.width), "Expected icons of 24 pixels");
+    require(first.x + static_cast<float>(expected.padding) == 824.0f &&
+                first.y + static_cast<float>(expected.padding) == 157.0f,
+            "Wrong position");
+    const int created = scene.framework.texturesCreated;
+    scene.memory.write(Menu + 0x60u, std::int32_t{0});
+    scene.framework.renderFrame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{3});
+    scene.framework.renderFrame();
+    require(scene.framework.texturesCreated == created && scene.framework.textures.size() == IconTextureCount,
+            "Reopening with the same size must reuse the icons");
+}
+
+void hidesOnlyWhatTheConfirmationCovers() {
+    const IndicatorLayout base(1920u, 1080u);
+    require(!base.isBehindConfirm(3u, 0u) && base.isBehindConfirm(4u, 0u) && base.isBehindConfirm(7u, 2u), "Default");
+    const IndicatorLayout aside(1920u, 1080u, {100, -300, 0});
+    require(!aside.isBehindConfirm(7u, 2u), "Icons beside the box are not covered");
+    const IndicatorLayout lower(1920u, 1080u, {100, 0, 60});
+    require(lower.isBehindConfirm(3u, 0u) && !lower.isBehindConfirm(1u, 0u), "Lowered icons may be covered");
+    const IndicatorLayout below(1920u, 1080u, {100, 0, 400});
+    require(!below.isBehindConfirm(7u, 0u), "Icons under the box are not covered");
+}
+
 LoadedSettings parse(const std::string& text) {
     std::istringstream input(text);
     return parseIconSettings(input);
@@ -200,7 +290,9 @@ bool areEqual(const IconSettings& a, const IconSettings& b) {
            a.reducedTint == b.reducedTint && a.minimalTint == b.minimalTint && a.cappedTint == b.cappedTint &&
            a.hasNumberColors == b.hasNumberColors && a.numberFullTint == b.numberFullTint &&
            a.numberReducedTint == b.numberReducedTint && a.numberMinimalTint == b.numberMinimalTint &&
-           a.numberCappedTint == b.numberCappedTint;
+           a.numberCappedTint == b.numberCappedTint && a.isEnabled == b.isEnabled && a.hasIcons == b.hasIcons &&
+           a.hasIconColors == b.hasIconColors && a.marksCappedValue == b.marksCappedValue &&
+           a.hiddenEffects == b.hiddenEffects && a.placement == b.placement;
 }
 
 void parsesSettings() {
@@ -221,6 +313,36 @@ void parsesSettings() {
     expected.numberMinimalTint = 0xFF060000u;
     expected.numberCappedTint = 0xFF070000u;
     require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
+}
+
+void parsesTheVisibilityAndPlacement() {
+    const LoadedSettings loaded = parse("Enabled=off\nIcons=off\nIconColors=off\nNumberCappedValue=off\n"
+                                        "IconSize=50\nIconOffsetX=-2000\nIconOffsetY=+15\n");
+    IconSettings expected;
+    expected.isEnabled = expected.hasIcons = expected.hasIconColors = expected.marksCappedValue = false;
+    expected.placement = {50, -2000, 15};
+    require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
+
+    const std::pair<const char*, caps::Effect> keys[]{{"ShowLife", caps::Effect::Life},
+                                                      {"ShowKi", caps::Effect::Ki},
+                                                      {"ShowEquipWeight", caps::Effect::EquipWeight},
+                                                      {"ShowKiPulse", caps::Effect::KiPulse},
+                                                      {"ShowNinjutsuPower", caps::Effect::NinjutsuPower},
+                                                      {"ShowNinjutsuCapacity", caps::Effect::NinjutsuCapacity},
+                                                      {"ShowOnmyoPower", caps::Effect::OnmyoPower},
+                                                      {"ShowOnmyoCapacity", caps::Effect::OnmyoCapacity},
+                                                      {"ShowGuardianSpiritBond", caps::Effect::GuardianSpiritBond},
+                                                      {"ShowYokaiRealmResistance", caps::Effect::YokaiRealmResistance}};
+    for (const auto& [key, effect] : keys) {
+        IconSettings hidden;
+        hidden.hiddenEffects[static_cast<std::size_t>(effect)] = true;
+        require(areEqual(parse(std::string(key) + " = Off").settings, hidden), std::string("Wrong effect for ") + key);
+    }
+    for (const char* line : {"IconSize=49", "IconSize=201", "IconSize=", "IconSize=-", "IconSize=1e2", "IconSize=99999",
+                             "IconOffsetX=2001", "IconOffsetX=--5", "IconOffsetY=5px", "ShowKi=no", "Enabled=1"}) {
+        const LoadedSettings invalid = parse(line);
+        require(areEqual(invalid.settings, Defaults) && invalid.report != "settings: loaded", std::string("Accepted ") + line);
+    }
 }
 
 void keepsDefaultsForInvalidLines() {
@@ -423,6 +545,10 @@ int main(int argc, char** argv) {
                            {"leaves the numbers alone when off", leavesTheNumbersAloneWhenOff},
                            {"draws icons without the panel", drawsIconsWithoutThePanel},
                            {"parses settings", parsesSettings},
+                           {"turns each part off", turnsEachPartOff},
+                           {"applies the size only once", appliesTheSizeOnlyOnce},
+                           {"hides only what the confirmation covers", hidesOnlyWhatTheConfirmationCovers},
+                           {"parses the visibility and placement", parsesTheVisibilityAndPlacement},
                            {"keeps defaults for invalid lines", keepsDefaultsForInvalidLines},
                            {"ships the defaults", shipsTheDefaults},
                            {"draws only in the menu", drawsOnlyInTheMenu},

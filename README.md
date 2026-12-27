@@ -73,21 +73,36 @@ Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su
 
 ## Configuración
 
-`Nioh1StatCaps.ini`, junto a la DLL, permite cambiar los colores con el juego abierto: se vuelve a leer cada vez que se abre el menú de subida de nivel.
+`Nioh1StatCaps.ini`, junto a la DLL, permite elegir qué se muestra y con qué aspecto, con el juego abierto: se vuelve a leer cada vez que se abre el menú de subida de nivel.
+
+**Qué se muestra** (`On` u `Off`, todo en `On` por defecto)
+
+| Clave | Qué controla |
+|---|---|
+| `Enabled` | Todo el mod |
+| `Icons` | Los iconos |
+| `IconColors` | El color de los iconos. En `Off` quedan con `IdleColor` |
+| `NumberColors` | El color de los números del panel derecho |
+| `NumberCappedValue` | El rojo en el valor actual cuando el efecto ya no aumenta. Necesita `NumberColors` |
+| `ShowLife`, `ShowKi`, `ShowEquipWeight`, `ShowKiPulse`, `ShowNinjutsuPower`, `ShowNinjutsuCapacity`, `ShowOnmyoPower`, `ShowOnmyoCapacity`, `ShowGuardianSpiritBond`, `ShowYokaiRealmResistance` | Cada efecto: su icono y el color de su número. Los demás iconos de la fila ocupan el hueco |
+
+**Aspecto**
 
 | Clave | Valor por defecto | Uso |
 |---|---|---|
-| `ColorMode` | `Raised` | `Raised`: solo toma color la estadística que se sube. `Always`: color siempre |
-| `IdleColor` | `#DEDCD6` | Sin subir la estadística |
-| `FullColor` | `#60B26C` | 75 % o más |
-| `ReducedColor` | `#C8B060` | Del 25 % al 75 % |
-| `MinimalColor` | `#CC8648` | Menos del 25 % |
-| `CappedColor` | `#C8605E` | No vuelve a subir |
-| `NumberColors` | `On` | `On` u `Off`: colorear los números del panel derecho |
-| `NumberFullColor` | `#4BF066` | Número: 75 % o más |
-| `NumberReducedColor` | `#FFE064` | Número: del 25 % al 75 % |
-| `NumberMinimalColor` | `#FF9833` | Número: menos del 25 % |
-| `NumberCappedColor` | `#FF6464` | Número: no vuelve a subir |
+| `ColorMode` | `Raised` | `Raised`: solo toman color los iconos de la estadística que se sube. `Always`: color siempre |
+| `IconSize` | `100` | Tamaño en %, de 50 a 200. Con más de 100, las filas de tres iconos pueden salirse del menú o tapar el aumento |
+| `IconOffsetX`, `IconOffsetY` | `0` | Desplazamiento a la derecha y hacia abajo, de -2000 a 2000, en píxeles de una pantalla de 1920 × 1080 |
+| `IdleColor` | `#DEDCD6` | Icono sin subir la estadística |
+
+| Rendimiento | Iconos | Números |
+|---|---|---|
+| 75 % o más | `FullColor` = `#60B26C` | `NumberFullColor` = `#4BF066` |
+| Del 25 % al 75 % | `ReducedColor` = `#C8B060` | `NumberReducedColor` = `#FFE064` |
+| Menos del 25 % | `MinimalColor` = `#CC8648` | `NumberMinimalColor` = `#FF9833` |
+| No vuelve a subir | `CappedColor` = `#C8605E` | `NumberCappedColor` = `#FF6464` |
+
+Los umbrales no se pueden cambiar: así cada color significa lo mismo para todos.
 
 Sin el archivo, o si un valor no es válido, se usan los valores por defecto. El registro indica la primera línea ignorada.
 
@@ -99,7 +114,7 @@ Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework
 - **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo. Las líneas `numbers:` se refieren a los números del panel.
 - **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
 
-**Sin verificar en el juego:** posición en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.
+**Sin verificar en el juego:** la colocación en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.
 
 ## Compilar y probar
 
