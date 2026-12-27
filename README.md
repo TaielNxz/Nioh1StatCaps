@@ -108,3 +108,9 @@ Los CSV se reemplazan en la siguiente captura. Contienen datos del juego: no añ
 ## Evidencia
 
 Análisis estático y resultado de la prueba en [menu-subida-nivel.md](../../research/menu-subida-nivel.md), disponible solo en el workspace local. Faltan por probar el límite de 200, valores altos y otros personajes.
+
+## Licencia
+
+El código fuente, las pruebas, los archivos de compilación y la documentación del proyecto están disponibles bajo la [licencia MIT](LICENSE), copyright (c) 2026 Taiel Alen Nunes.
+
+Al distribuir el mod, incluir `LICENSE` junto a la DLL.
