@@ -23,7 +23,9 @@ struct Scene {
     FakeMemory memory = makeGame();
     FakeFramework framework;
     std::vector<std::string> log;
-    IndicatorOverlay overlay{framework.api, memory, ImageBase, [this](const std::string& line) { log.push_back(line); }};
+    HelpDimmer::TimePoint now{std::chrono::hours(1)};
+    IndicatorOverlay overlay{framework.api, memory, ImageBase,
+                             [this](const std::string& line) { log.push_back(line); }, [this] { return now; }};
 
     Scene() { require(overlay.registerSurface(), "Registration failed"); }
 
@@ -90,6 +92,46 @@ void drawsOnlyInTheMenu() {
     scene.framework.game.is_common_window_open = 1u;
     scene.framework.renderFrame();
     require(scene.framework.draws.empty(), "The icons must not cover a game dialog");
+}
+
+void dimsWithTheHelp() {
+    Scene scene;
+    const auto redAfter = [&](int milliseconds) {
+        scene.now += std::chrono::milliseconds(milliseconds);
+        scene.framework.renderFrame();
+        require(scene.framework.draws.size() == caps::EffectSources.size(), "The help must not hide the icons");
+        require(scene.framework.draws.front().tint >> 24u == 0xFFu, "The icons must stay opaque");
+        return scene.framework.draws.front().tint & 0xFFu;
+    };
+    const std::uint32_t normal = redAfter(0);
+    const auto dimmed = static_cast<std::uint32_t>(static_cast<float>(normal) * 0.44f + 0.5f);
+    require(redAfter(1000) == normal, "The icons must start at full brightness");
+
+    scene.memory.write(Help + 0x60u, std::int32_t{1});
+    const std::uint32_t halfway = redAfter(75);
+    require(halfway < normal && halfway > dimmed, "The change must be gradual");
+    scene.memory.write(Help + 0x60u, std::int32_t{2});
+    require(redAfter(75) == dimmed && redAfter(5000) == dimmed, "Expected 44 % with the help open");
+
+    scene.memory.write(Help + 0x60u, std::int32_t{3});
+    require(redAfter(75) == halfway, "The icons must recover gradually");
+    require(redAfter(5000) == normal, "The icons must recover their colour");
+    require(scene.log.size() == 3u && scene.log[1].find("dimmed by the help") != std::string::npos, "Wrong log");
+}
+
+void startsBrightWhenTheMenuReopens() {
+    Scene scene;
+    scene.memory.write(Help + 0x60u, std::int32_t{2});
+    scene.framework.renderFrame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{0});
+    scene.memory.write(Help + 0x60u, std::int32_t{0});
+    scene.framework.renderFrame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{3});
+    scene.framework.renderFrame();
+    const std::uint32_t reopened = scene.framework.draws.front().tint;
+    scene.now += std::chrono::seconds(1);
+    scene.framework.renderFrame();
+    require(reopened == scene.framework.draws.front().tint, "The previous help must not dim the reopened menu");
 }
 
 void ignoresImpossibleValues() {
@@ -190,6 +232,8 @@ int main() {
                            {"draws one icon per effect", drawsOneIconPerEffect},
                            {"colors follow the pending value", colorsFollowThePendingValue},
                            {"draws only in the menu", drawsOnlyInTheMenu},
+                           {"dims with the help", dimsWithTheHelp},
+                           {"starts bright when the menu reopens", startsBrightWhenTheMenuReopens},
                            {"ignores impossible values", ignoresImpossibleValues},
                            {"reads the table again when reopened", readsTheTableAgainWhenReopened},
                            {"recreates icons when needed", recreatesIconsWhenNeeded},

@@ -2,7 +2,7 @@
 
 Mod nativo para **Nioh 1: Complete Edition (Steam `1.24.8.0`, Windows x64)** que muestra, al subir de nivel, en qué punto de rendimiento está cada estadística: rendimiento completo, soft cap o hard cap.
 
-**Estado:** el diagnóstico de solo lectura funcionó en el juego el 2026-12-27 y la tabla coincide con diez efectos del menú. Los iconos se probaron en Nioh a 1920 × 1080: posición, colores y cambio de color al añadir puntos son correctos.
+**Estado:** el diagnóstico de solo lectura funcionó en el juego el 2026-12-27 y la tabla coincide con diez efectos del menú. Los iconos se probaron en Nioh a 1920 × 1080: posición, colores y cambio de color al añadir puntos son correctos, y se oscurecen con la ayuda.
 
 ## Idea
 
@@ -53,7 +53,7 @@ A la derecha del «+1» aparece un icono por efecto, en este orden:
 | Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (máscara) |
 | Espíritu | Vínculo con el espíritu guardián (huella), potencia onmyo, reino yokai |
 
-Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto.
+Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda, igual que el resto del menú.
 
 ## Instalar
 
@@ -63,7 +63,7 @@ Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework
 - **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo.
 - **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
 
-**Sin verificar en el juego:** posición en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.
+**Sin verificar en el juego:** si el cuadro de ayuda tapa los iconos al señalar Nivel o Amrita, posición en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.
 
 ## Compilar y probar
 

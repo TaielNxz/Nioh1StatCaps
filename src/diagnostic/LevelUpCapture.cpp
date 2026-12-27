@@ -135,6 +135,18 @@ CaptureStatus capturePendingStats(const MemoryReader& memory, std::uintptr_t ima
     return CaptureStatus::Ok;
 }
 
+bool isHelpOpen(const MemoryReader& memory, std::uintptr_t imageBase) noexcept {
+    std::uintptr_t menuManager = 0u;
+    std::uintptr_t help = 0u;
+    std::uintptr_t vtable = 0u;
+    std::int32_t state = 0;
+    return readPointer(memory, imageBase + game::MenuManagerRva, menuManager) &&
+           readPointer(memory, menuManager + game::HelpMenuSlot * sizeof(std::uintptr_t), help) &&
+           readPointer(memory, help, vtable) && vtable == imageBase + game::HelpMenuVtableRva &&
+           readValue(memory, help + game::MenuStateOffset, state) &&
+           (state == game::HelpStateOpening || state == game::HelpStateOpen);
+}
+
 CaptureStatus captureStats(const MemoryReader& memory, std::uintptr_t imageBase, StatSnapshot& snapshot) {
     // The game briefly writes the pending stats over the confirmed ones to build
     // its preview, so two equal reads are required before trusting the values.

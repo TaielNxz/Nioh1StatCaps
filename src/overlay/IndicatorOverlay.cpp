@@ -20,8 +20,13 @@ constexpr std::size_t EffectCount = static_cast<std::size_t>(caps::Effect::Yokai
 IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                                    const diagnostic::MemoryReader& memoryReader,
                                    std::uintptr_t gameImageBase,
-                                   Log logWriter)
-    : api(frameworkApi), memory(memoryReader), imageBase(gameImageBase), log(std::move(logWriter)) {}
+                                   Log logWriter,
+                                   Clock clockSource)
+    : api(frameworkApi),
+      memory(memoryReader),
+      imageBase(gameImageBase),
+      log(std::move(logWriter)),
+      clock(std::move(clockSource)) {}
 
 bool IndicatorOverlay::registerSurface() {
     NiohUiSurfaceDescV1 surface{};
@@ -78,6 +83,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
     const diagnostic::CaptureStatus status = diagnostic::capturePendingStats(memory, imageBase, pending);
     if (status != diagnostic::CaptureStatus::Ok) {
         curves.clear();
+        dimmer.reset();
         reportState(std::string("waiting: ") + diagnostic::describe(status));
         return;
     }
@@ -89,9 +95,11 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         reportState(game.is_common_window_open != 0u ? "hidden: game dialog open" : "hidden: pause menu open");
         return;
     }
+    const bool isDimmed = diagnostic::isHelpOpen(memory, imageBase);
+    dimmer.update(isDimmed, clock());
     drawIndicators(context, pending);
     reportState("DRAWING: viewport " + std::to_string(width) + "x" + std::to_string(height) + ", stat limit " +
-                std::to_string(pending.statLimit));
+                std::to_string(pending.statLimit) + (isDimmed ? ", dimmed by the help" : ""));
 }
 
 bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
@@ -171,7 +179,8 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnost
             continue;
         }
         const caps::CapBand band = curves[index].bandAt(static_cast<std::size_t>(value));
-        drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y, bandTint(band));
+        drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y,
+                 dimmer.apply(bandTint(band)));
     }
 }
 

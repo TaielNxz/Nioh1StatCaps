@@ -5,6 +5,7 @@
 #include "caps/EffectCatalog.h"
 #include "diagnostic/LevelUpCapture.h"
 #include "diagnostic/MemoryReader.h"
+#include "overlay/HelpDimmer.h"
 
 #include <cstdint>
 #include <functional>
@@ -19,11 +20,13 @@ namespace nioh::statcaps::overlay {
 class IndicatorOverlay {
 public:
     using Log = std::function<void(const std::string&)>;
+    using Clock = std::function<HelpDimmer::TimePoint()>;
 
     IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                      const diagnostic::MemoryReader& memoryReader,
                      std::uintptr_t gameImageBase,
-                     Log logWriter);
+                     Log logWriter,
+                     Clock clockSource = std::chrono::steady_clock::now);
 
     IndicatorOverlay(const IndicatorOverlay&) = delete;
     IndicatorOverlay& operator=(const IndicatorOverlay&) = delete;
@@ -52,11 +55,13 @@ private:
     const diagnostic::MemoryReader& memory;
     std::uintptr_t imageBase;
     Log log;
+    Clock clock;
 
     std::vector<Icon> effectIcons;
     std::uint32_t currentIconSize = 0u;
     std::vector<caps::CapCurve> curves;
     std::size_t curvesLimit = 0u;
+    HelpDimmer dimmer;
     int framesUntilRetry = 0;
     std::string lastState;
     int reportCount = 0;

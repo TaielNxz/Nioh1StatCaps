@@ -33,6 +33,7 @@ statcaps_configure(StatCapsCore)
 
 # Icons and their placement. Only needs the framework's C header.
 add_library(StatCapsOverlay STATIC
+    src/overlay/HelpDimmer.cpp
     src/overlay/IconRaster.cpp
     src/overlay/IndicatorLayout.cpp
     src/overlay/IndicatorOverlay.cpp)

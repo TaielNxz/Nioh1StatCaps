@@ -59,6 +59,10 @@ const char* describe(CaptureStatus status) noexcept;
 // affected by the game's preview because it does not use the confirmed stats.
 CaptureStatus capturePendingStats(const MemoryReader& memory, std::uintptr_t imageBase, PendingStats& pending) noexcept;
 
+// True from the moment the help starts to open until it starts to close. False if
+// its state cannot be read.
+bool isHelpOpen(const MemoryReader& memory, std::uintptr_t imageBase) noexcept;
+
 // Succeeds only while the level-up menu is open on its eight-stat page.
 CaptureStatus captureStats(const MemoryReader& memory, std::uintptr_t imageBase, StatSnapshot& snapshot);
 

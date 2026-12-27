@@ -23,6 +23,14 @@ constexpr std::size_t MenuPendingLevelOffset = 0x70u;
 constexpr std::size_t MenuPendingStatsOffset = 0x74u;
 constexpr std::int32_t MenuStateEditingStats = 3;
 
+// Menu::Help, the window that the level-up menu opens on top of itself. Same
+// state offset. Found statically (section 7 of the research report) and checked
+// in game on 2026-12-27.
+constexpr std::size_t HelpMenuSlot = 0x5Au;
+constexpr std::uintptr_t HelpMenuVtableRva = 0x12520A0u;
+constexpr std::int32_t HelpStateOpening = 1;
+constexpr std::int32_t HelpStateOpen = 2;
+
 // Confirmed level and stats in save data: nine consecutive int32 values.
 constexpr std::size_t SaveLevelOffset = 0xAE5C4u;
 constexpr std::size_t SaveStatsOffset = 0xAE5C8u;

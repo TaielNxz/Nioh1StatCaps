@@ -64,6 +64,24 @@ void readsOnlyPendingStatsEachFrame() {
             "Missing save data must be reported");
 }
 
+void detectsTheHelpWindow() {
+    FakeMemory memory = makeGame();
+    const auto isOpenInState = [&](std::int32_t state) {
+        memory.write(Help + 0x60u, state);
+        return isHelpOpen(memory, ImageBase);
+    };
+    require(!isOpenInState(0), "Closed help must not count as open");
+    require(isOpenInState(1) && isOpenInState(2), "Opening and open help must count as open");
+    require(!isOpenInState(3) && !isOpenInState(7), "Closing or unknown states must not count as open");
+
+    memory.write(Help + 0x60u, std::int32_t{2});
+    memory.write(Help, ImageBase + 0x1264A90u);
+    require(!isHelpOpen(memory, ImageBase), "Another object must not be taken for the help");
+    memory = makeGame();
+    memory.unmap(Help);
+    require(!isHelpOpen(memory, ImageBase), "Unreadable help must not count as open");
+}
+
 void ignoresClosedOrForeignMenus() {
     FakeMemory memory = makeGame();
     for (const std::int32_t state : {0, 1, 2, 4, 5, 6, 7, 8}) {
@@ -169,6 +187,7 @@ int main() {
     return test::runTests({{"reads confirmed and pending stats", readsConfirmedAndPendingStats},
                            {"raises limit only with both flags", raisesLimitOnlyWithBothFlags},
                            {"reads only pending stats each frame", readsOnlyPendingStatsEachFrame},
+                           {"detects the help window", detectsTheHelpWindow},
                            {"ignores closed or foreign menus", ignoresClosedOrForeignMenus},
                            {"survives unreadable memory", survivesUnreadableMemory},
                            {"keeps stats without player", keepsStatsWithoutPlayer},
