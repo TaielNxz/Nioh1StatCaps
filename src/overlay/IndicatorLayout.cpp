@@ -42,16 +42,18 @@ PixelPosition IndicatorLayout::iconPosition(std::size_t statIndex, std::size_t e
             static_cast<int>(std::lround(originY + (centerY - IconSize / 2.0f) * scale))};
 }
 
+// Same hues as the game's own text colours, but muted: a filled icon stands out
+// more than thin text of the same colour.
 std::uint32_t bandTint(caps::CapBand band) noexcept {
     switch (band) {
     case caps::CapBand::Full:
-        return packColor(112u, 205u, 96u);
+        return packColor(96u, 178u, 108u);
     case caps::CapBand::Reduced:
-        return packColor(240u, 205u, 70u);
+        return packColor(200u, 176u, 96u);
     case caps::CapBand::Minimal:
-        return packColor(242u, 140u, 48u);
+        return packColor(204u, 134u, 72u);
     case caps::CapBand::Capped:
-        return packColor(226u, 72u, 66u);
+        return packColor(200u, 96u, 94u);
     }
     return packColor(255u, 255u, 255u);
 }
