@@ -1,0 +1,108 @@
+# Nioh1StatCaps
+
+Mod nativo para **Nioh 1: Complete Edition (Steam `1.24.8.0`, Windows x64)** que muestra, al subir de nivel, en qué punto de rendimiento está cada estadística: rendimiento completo, soft cap o hard cap.
+
+**Estado:** el diagnóstico de solo lectura funcionó en el juego el 2026-12-27 y la tabla coincide con diez efectos del menú. Los iconos se probaron en Nioh a 1920 × 1080: posición, colores y cambio de color al añadir puntos son correctos.
+
+## Idea
+
+- Un color **por efecto**, no por estadística: en Magia, el poder onmyo y la capacidad tienen curvas distintas.
+- Aviso **antes** de gastar el punto: el color describe lo que rendirán los siguientes, no el último añadido.
+- Caps calculados con la tabla del propio juego (`PlayerLevelupDatabase`), leída en memoria y sin modificar la partida.
+
+## Etapas
+
+1. **Diagnóstico:** DLL de solo lectura que guarda la tabla en un archivo al abrir el menú de nivel.
+2. **Análisis:** comprobar los valores en el juego y definir los criterios de soft cap y hard cap.
+3. **Interfaz:** mostrar los indicadores mediante `Nioh1UiFramework`.
+
+## Criterio de color
+
+Cada efecto se compara con su propio mejor tramo: la mayor ganancia media en cinco puntos seguidos, desde 5 hasta el límite de la estadística.
+
+| Color | Rendimiento de los puntos que quedan |
+|---|---|
+| Verde | 75 % o más |
+| Amarillo | Del 25 % al 75 % |
+| Naranja | Menos del 25 %, pero todavía sube |
+| Rojo | No vuelve a subir hasta el límite |
+
+- Una subida que tarda varios puntos se reparte entre ellos. Un punto sin ganancia no se marca en rojo si el efecto sigue creciendo después.
+- El color nunca mejora al subir la estadística.
+- El límite importa: un efecto en rojo con límite 99 puede no estarlo con 200.
+- Quedan fuera el ataque, que depende del arma, y Contra parálisis, cuyo origen se desconoce.
+
+Los umbrales están en [CapCurve.h](src/caps/CapCurve.h) y los efectos en [EffectCatalog.h](src/caps/EffectCatalog.h). Para ver los cortes de una tabla capturada:
+
+```text
+build/release/CapReport.exe <ruta a levelup-table.csv>
+```
+
+## Iconos
+
+A la derecha del «+1» aparece un icono por efecto, en este orden:
+
+| Estadística | Iconos |
+|---|---|
+| Cuerpo | Vida (cruz) |
+| Corazón | Ki (rayo) |
+| Resistencia | Vida, peso máximo (pesa) |
+| Fuerza | Peso máximo, Pulso de Ki (círculo con rayo) |
+| Habilidad | Potencia de ninjutsu (un shuriken), Pulso de Ki |
+| Destreza | Potencia de ninjutsu, capacidad de ninjutsu (dos shuriken) |
+| Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (máscara) |
+| Espíritu | Vínculo con el espíritu guardián (huella), potencia onmyo, reino yokai |
+
+Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto.
+
+## Instalar
+
+Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks ni escribe en la memoria del juego.
+
+- **Instalar:** con Nioh cerrado, copiar solo `Nioh1StatCaps.dll` a `mods/Nioh1StatCaps/` dentro de la carpeta del juego.
+- **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo.
+- **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
+
+**Sin verificar en el juego:** posición en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.
+
+## Compilar y probar
+
+Desde una consola de desarrollo de Visual Studio x64 (`VsDevCmd.bat -arch=amd64`):
+
+```text
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
+
+Las DLL quedan en `build/release/`: `Nioh1StatCaps.dll` es el mod y `Nioh1StatCapsDiagnostic.dll`, la herramienta de captura. La cabecera del framework se toma de `../Nioh1UiFramework/include`; se puede cambiar con `NIOH_UI_FRAMEWORK_INCLUDE_DIR`.
+
+## Diagnóstico
+
+No instala hooks, no llama a funciones del juego y no escribe en su memoria. Si `nioh.exe` no es exactamente la compilación prevista, queda inactivo.
+
+**Instalar:** con Nioh cerrado, copiar solo la DLL a `mods/Nioh1StatCapsDiagnostic/` dentro de la carpeta del juego. Requiere NiohNativeModLoader.
+
+**Probar:**
+
+1. Abrir el menú de subida de nivel en un santuario y esperar un par de segundos en la página de las ocho estadísticas.
+2. Añadir un punto a cada estadística, de arriba abajo, con una pausa de un segundo entre uno y otro. No hace falta confirmar.
+3. Hacer una captura de pantalla, cancelar y cerrar el juego.
+
+**Resultado**, en la misma carpeta de la DLL:
+
+| Archivo | Contenido |
+|---|---|
+| `diagnostic.log` | Estado: `ACTIVE`, `INACTIVE` con el motivo, `SAVED` o `ERROR` |
+| `levelup-table.csv` | Tabla completa: una fila por valor y una columna por offset |
+| `levelup-stats.csv` | Estadísticas confirmadas y pendientes, límite y parámetros del personaje, hasta 500 filas |
+
+Los CSV se reemplazan en la siguiente captura. Contienen datos del juego: no añadirlos a Git ni a paquetes.
+
+**Retirar:** con Nioh cerrado, borrar la carpeta `Nioh1StatCapsDiagnostic`.
+
+**Limitación:** el juego escribe por un instante los puntos pendientes sobre los confirmados para calcular su vista previa. El diagnóstico exige valores iguales en dos sondeos separados por 200 ms, pero una fila con ambos grupos idénticos debe revisarse.
+
+## Evidencia
+
+Análisis estático y resultado de la prueba en [menu-subida-nivel.md](../../research/menu-subida-nivel.md), disponible solo en el workspace local. Faltan por probar el límite de 200, valores altos y otros personajes.
