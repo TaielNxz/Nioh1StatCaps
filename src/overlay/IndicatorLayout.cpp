@@ -13,6 +13,11 @@ constexpr float ReferenceHeight = 1080.0f;
 constexpr float IconSize = 16.0f;
 constexpr float FirstIconLeft = 814.0f;
 constexpr float IconSpacing = 18.0f;
+// With the columns spread.
+constexpr float SpreadIconSize = 20.0f;
+constexpr float SpreadFirstIconLeft = 773.0f;
+constexpr float SpreadIconSpacing = 32.0f;
+constexpr float ValueSize = 16.0f;
 // Confirmation box, measured on the same screen.
 constexpr float ConfirmLeft = 652.0f;
 constexpr float ConfirmTop = 377.0f;
@@ -28,9 +33,18 @@ bool touchesConfirm(float left, float top, float right, float bottom) noexcept {
 
 } // namespace
 
-IndicatorLayout::IndicatorLayout(std::uint32_t viewportWidth, std::uint32_t viewportHeight, const IconPlacement& iconPlacement) noexcept
-    : placement(iconPlacement), referenceSize(IconSize * static_cast<float>(iconPlacement.sizePercent) / 100.0f),
-      referenceValueSize(std::clamp(referenceSize, IconSize * 0.75f, IconSize)) {
+IndicatorLayout::IndicatorLayout(std::uint32_t viewportWidth,
+                                 std::uint32_t viewportHeight,
+                                 const IconPlacement& iconPlacement,
+                                 bool areColumnsSpread) noexcept
+    : placement(iconPlacement), isSpread(areColumnsSpread) {
+    const float zoom = static_cast<float>(iconPlacement.sizePercent) / 100.0f;
+    referenceSize = (isSpread ? SpreadIconSize : IconSize) * zoom;
+    referenceValueSize = ValueSize * std::clamp(zoom, 0.75f, 1.0f);
+    firstIconLeft = isSpread ? SpreadFirstIconLeft : FirstIconLeft;
+    // Spread icons only move further apart when they would touch each other.
+    const float tightSpacing = IconSpacing * referenceSize / IconSize;
+    iconSpacing = isSpread ? std::max(SpreadIconSpacing, tightSpacing) : tightSpacing;
     const float width = static_cast<float>(viewportWidth);
     const float height = static_cast<float>(viewportHeight);
     scale = std::min(width / ReferenceWidth, height / ReferenceHeight);
@@ -55,8 +69,8 @@ PixelPosition IndicatorLayout::toPixels(ReferencePoint point) const noexcept {
             static_cast<int>(std::lround(originY + point.y * scale))};
 }
 
-std::size_t IndicatorLayout::slotOf(std::size_t iconIndex, std::size_t iconsInRow) noexcept {
-    return iconsInRow == 2u ? iconIndex * 2u : iconIndex;
+std::size_t IndicatorLayout::slotOf(std::size_t iconIndex, std::size_t iconsInRow) const noexcept {
+    return !isSpread && iconsInRow == 2u ? iconIndex * 2u : iconIndex;
 }
 
 PixelPosition IndicatorLayout::iconPosition(std::size_t statIndex, std::size_t slot) const noexcept {
@@ -89,8 +103,7 @@ IndicatorLayout::ReferencePoint IndicatorLayout::referenceValuePosition(std::siz
 IndicatorLayout::ReferencePoint IndicatorLayout::referencePosition(std::size_t statIndex,
                                                                    std::size_t slot) const noexcept {
     const float centerY = RowCenters[std::min(statIndex, RowCenters.size() - 1u)];
-    const float spacing = IconSpacing * referenceSize / IconSize;
-    return {FirstIconLeft + spacing * static_cast<float>(slot) + static_cast<float>(placement.offsetX),
+    return {firstIconLeft + iconSpacing * static_cast<float>(slot) + static_cast<float>(placement.offsetX),
             centerY - referenceSize / 2.0f + static_cast<float>(placement.offsetY)};
 }
 

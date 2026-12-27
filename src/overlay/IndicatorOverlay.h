@@ -5,6 +5,7 @@
 #include "caps/EffectCatalog.h"
 #include "diagnostic/LevelUpCapture.h"
 #include "diagnostic/MemoryReader.h"
+#include "overlay/ColumnSpacer.h"
 #include "overlay/ConfirmedStats.h"
 #include "overlay/MenuDimmer.h"
 #include "overlay/IconSettings.h"
@@ -18,7 +19,8 @@
 
 namespace nioh::statcaps::overlay {
 
-// Draws the cap icons while the level-up menu is open and colours the panel's numbers.
+// Draws the cap icons while the level-up menu is open, makes room for them and
+// colours the panel's numbers.
 // The framework calls it on the render thread. The object, the API table and the
 // log must outlive the registered surface, which is never removed.
 class IndicatorOverlay {
@@ -30,6 +32,7 @@ public:
     IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                      const diagnostic::MemoryReader& memoryReader,
                      const TextColorWriter& colorWriter,
+                     const ColumnWriter& columnWriter,
                      std::uintptr_t gameImageBase,
                      Log logWriter,
                      SettingsLoader settingsLoader,
@@ -50,12 +53,14 @@ private:
     static void __cdecl onRender(NiohUiDrawContext* context, const NiohUiGameContext* game, void* self) noexcept;
 
     void render(NiohUiDrawContext* context, const NiohUiGameContext& game);
+    IndicatorLayout layoutFor(std::uint32_t width, std::uint32_t height) const noexcept;
+    void updateMenu();
     bool prepareIcons(const IndicatorLayout& layout);
     bool createIcons(std::uint32_t iconSize, std::uint32_t valueSize);
     void releaseIcons() noexcept;
     bool prepareCurves(std::size_t statLimit);
     void updateNumbers(const diagnostic::MenuStats& stats);
-    void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats, bool isConfirmVisible);
+    void drawIndicators(NiohUiDrawContext* context, const IndicatorLayout& layout, const diagnostic::MenuStats& stats, bool isConfirmVisible);
     void drawValue(NiohUiDrawContext* context, const std::string& value, PixelPosition square, std::uint32_t tint) const;
     void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
     void reportState(const std::string& state);
@@ -77,6 +82,9 @@ private:
     ConfirmedStats confirmedStats;
     MenuDimmer dimmer;
     NumberColors numberColors;
+    ColumnSpacer columnSpacer;
+    bool areColumnsSpread = true; // Expected, until the menu opens
+    bool areSettingsCurrent = false;
     int framesUntilRetry = 0;
     std::string lastState;
     int reportCount = 0;

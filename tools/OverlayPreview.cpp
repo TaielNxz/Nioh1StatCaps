@@ -63,11 +63,15 @@ int main(int argc, char** argv) {
         memory.write((window == "confirm" ? Confirm : Help) + 0x60u, std::int32_t{2});
     }
 
+    addPanel(memory);
+    addColumns(memory);
+
     test::FakeFramework framework;
     framework.viewportWidth = static_cast<std::uint32_t>(std::atoi(argv[3]));
     framework.viewportHeight = static_cast<std::uint32_t>(std::atoi(argv[4]));
     const FakeColorWriter writer(memory);
-    overlay::IndicatorOverlay indicators(framework.api, memory, writer, ImageBase,
+    const FakeColumnWriter columnWriter(memory);
+    overlay::IndicatorOverlay indicators(framework.api, memory, writer, columnWriter, ImageBase,
                                          [](const std::string& line) { std::cout << line << "\n"; },
                                          [=] {
                                              return argc == 23 ? overlay::loadIconSettings(argv[22]).settings

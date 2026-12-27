@@ -51,6 +51,7 @@ std::string formatGain(caps::Effect effect, int gain) {
 IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                                    const diagnostic::MemoryReader& memoryReader,
                                    const TextColorWriter& colorWriter,
+                                   const ColumnWriter& columnWriter,
                                    std::uintptr_t gameImageBase,
                                    Log logWriter,
                                    SettingsLoader settingsLoader,
@@ -61,7 +62,8 @@ IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
       log(std::move(logWriter)),
       loadSettings(std::move(settingsLoader)),
       clock(std::move(clockSource)),
-      numberColors(memoryReader, colorWriter, gameImageBase, log) {}
+      numberColors(memoryReader, colorWriter, gameImageBase, log),
+      columnSpacer(memoryReader, columnWriter, gameImageBase, log) {}
 
 bool IndicatorOverlay::registerSurface() {
     NiohUiSurfaceDescV1 surface{};
@@ -108,8 +110,11 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         --framesUntilRetry;
         return;
     }
-    // Done before the menu opens, so that opening it does not cause a hitch.
-    if (!prepareIcons(IndicatorLayout(width, height, settings.placement))) {
+    updateMenu();
+    // Done before the menu opens, so that opening it does not cause a hitch. After
+    // that, only a new size makes this create them again.
+    const IndicatorLayout layout = layoutFor(width, height);
+    if (!prepareIcons(layout)) {
         framesUntilRetry = RetryFrames;
         return;
     }
@@ -125,14 +130,6 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         return;
     }
     confirmedStats.update(stats.confirmed);
-    if (curves.empty()) {
-        settings = loadSettings();
-        // Only a new size in the file makes this create them again.
-        if (!prepareIcons(IndicatorLayout(width, height, settings.placement))) {
-            framesUntilRetry = RetryFrames;
-            return;
-        }
-    }
     if (!prepareCurves(static_cast<std::size_t>(stats.statLimit))) {
         framesUntilRetry = RetryFrames;
         return;
@@ -150,9 +147,30 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
     const diagnostic::WindowPhase confirm = diagnostic::confirmPhase(memory, imageBase);
     const bool isConfirmShown = confirm == diagnostic::WindowPhase::Shown;
     dimmer.update(isHelpShown || isConfirmShown, clock());
-    drawIndicators(context, stats, confirm != diagnostic::WindowPhase::Closed);
+    drawIndicators(context, layout, stats, confirm != diagnostic::WindowPhase::Closed);
     reportState("DRAWING: viewport " + std::to_string(width) + "x" + std::to_string(height) + ", stat limit " +
                 std::to_string(stats.statLimit) + (isHelpShown ? ", dimmed by the help" : isConfirmShown ? ", behind the confirmation" : ""));
+}
+
+IndicatorLayout IndicatorOverlay::layoutFor(std::uint32_t width, std::uint32_t height) const noexcept {
+    return IndicatorLayout(width, height, settings.placement, areColumnsSpread);
+}
+
+// Reads the settings once per opening and moves the columns while the menu is still
+// appearing, so that they are in place when the player sees it.
+void IndicatorOverlay::updateMenu() {
+    const std::optional<diagnostic::MenuObject> menu = diagnostic::findMenuObject(memory, imageBase);
+    if (!menu || (menu->state != game::MenuStateOpening && menu->state != game::MenuStateEditingStats)) {
+        areSettingsCurrent = false;
+        columnSpacer.reset();
+        return;
+    }
+    if (!areSettingsCurrent) {
+        settings = loadSettings();
+        areSettingsCurrent = true;
+    }
+    areColumnsSpread =
+        columnSpacer.update(menu->layout, settings.isEnabled && settings.hasIcons && settings.hasSpreadColumns);
 }
 
 bool IndicatorOverlay::prepareIcons(const IndicatorLayout& layout) {
@@ -209,7 +227,7 @@ void IndicatorOverlay::releaseIcons() noexcept {
     currentValueSize = 0u;
 }
 
-// The table and the settings are read again each time the menu opens.
+// The table is read again each time the menu opens.
 bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
     if (!curves.empty() && curvesLimit == statLimit) {
         return true;
@@ -244,13 +262,9 @@ void IndicatorOverlay::updateNumbers(const diagnostic::MenuStats& stats) {
 }
 
 void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
+                                      const IndicatorLayout& layout,
                                       const diagnostic::MenuStats& stats,
                                       bool isConfirmVisible) {
-    std::uint32_t width = 0u;
-    std::uint32_t height = 0u;
-    api.draw_get_viewport(context, &width, &height);
-    const IndicatorLayout layout(width, height, settings.placement);
-
     std::array<std::size_t, game::StatCount> iconsInRow{};
     for (const caps::EffectSource& source : caps::EffectSources) {
         iconsInRow[static_cast<std::size_t>(source.stat)] += settings.isShown(source.effect) ? 1u : 0u;
@@ -264,7 +278,7 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
             continue; // The next icons of the row take its place
         }
         const auto stat = static_cast<std::size_t>(source.stat);
-        const std::size_t slot = IndicatorLayout::slotOf(drawnEffects[stat]++, iconsInRow[stat]);
+        const std::size_t slot = layout.slotOf(drawnEffects[stat]++, iconsInRow[stat]);
         const PixelPosition position = layout.iconPosition(stat, slot);
         const std::int32_t value = stats.pending[stat];
         if (value <= 0 || value > stats.statLimit) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FakeGame.h"
+#include "overlay/ColumnSpacer.h"
 #include "overlay/NumberColors.h"
 
 #include <cstdint>
@@ -109,6 +110,86 @@ inline void addPanel(FakeMemory& memory) {
     memory.write(StatList, ImageBase + 0x12693C0u);
     memory.write(StatList + 0x10u, std::int32_t{6});
 }
+
+// The two groups with the columns that move and the two numbers of the level, under
+// a pane that is scaled while the menu opens. Without them, the panel is one the mod cannot spread.
+constexpr std::uintptr_t ColumnMatrices = 0x58000000u;
+constexpr std::uint32_t ColumnParent = 0x02u;
+constexpr std::array<std::uint32_t, 4> ColumnGroups{0x1Fu, 0x28u, 0x34u, 0x35u};
+
+constexpr std::array<float, 4> GameColumns{0.0f, 0.0f, -265.0f, -180.0f};
+constexpr std::array<float, 4> SpreadColumns{-12.0f, -58.0f, -293.0f, -253.0f};
+
+constexpr std::uintptr_t localXOf(std::uint32_t component) { return ColumnMatrices + 0x100u * component + 0x30u; }
+constexpr std::uintptr_t screenXOf(std::uint32_t component) { return localXOf(component) + 0x80u; }
+
+inline float readFloat(const FakeMemory& memory, std::uintptr_t address) {
+    float value = 0.0f;
+    require(memory.read(address, &value, sizeof(value)), "Unmapped position");
+    return value;
+}
+
+// What the game does with the panes marked as moved.
+inline void applyMoves(FakeMemory& memory, bool isForced = false) {
+    const float scale = readFloat(memory, paneOf(ColumnParent) + 0xE4u);
+    for (const std::uint32_t component : ColumnGroups) {
+        std::uint32_t flags = 0u;
+        memory.read(paneOf(component) + 0xECu, &flags, sizeof(flags));
+        if (isForced || (flags & 0x10u) != 0u) {
+            memory.write(screenXOf(component), readFloat(memory, localXOf(component)) * scale);
+            memory.write(paneOf(component) + 0xECu, flags & ~std::uint32_t{0x10u});
+        }
+    }
+}
+
+inline void addColumns(FakeMemory& memory) {
+    memory.map(ColumnMatrices, 0x100u * ComponentCount);
+    for (const std::uint32_t component : {ColumnParent, ColumnGroups[0], ColumnGroups[1], ColumnGroups[2], ColumnGroups[3]}) {
+        memory.write(paneOf(component), ImageBase + (component < 0x34u ? 0x1584910u : 0x157EC78u));
+        memory.write(paneOf(component) + 0xB8u, paneOf(ColumnParent));
+        memory.write(paneOf(component) + 0xD0u, localXOf(component) - 0x30u);
+        memory.write(paneOf(component) + 0xC8u, screenXOf(component) - 0x30u);
+        memory.write(paneOf(component) + 0xE4u, 1.0f);
+        memory.write(localXOf(component), 0.0f);
+    }
+    for (std::size_t index = 0u; index < GameColumns.size(); ++index) {
+        memory.write(localXOf(ColumnGroups[index]), GameColumns[index]);
+    }
+    applyMoves(memory, true);
+}
+
+inline std::array<float, 4> columnPositions(const FakeMemory& memory) {
+    std::array<float, 4> positions{};
+    for (std::size_t index = 0u; index < positions.size(); ++index) {
+        positions[index] = readFloat(memory, localXOf(ColumnGroups[index]));
+    }
+    return positions;
+}
+
+struct FakeColumnWriter final : overlay::ColumnWriter {
+    explicit FakeColumnWriter(FakeMemory& fakeMemory) : memory(fakeMemory) {}
+
+    bool move(std::uintptr_t positionAddress, std::uintptr_t flagsAddress, float x) const noexcept override {
+        ++moves;
+        if (movesUntilFailure >= 0 && movesUntilFailure-- == 0) {
+            return false; // Only once
+        }
+        memory.write(positionAddress, x);
+        return requestUpdate(flagsAddress);
+    }
+    bool requestUpdate(std::uintptr_t flagsAddress) const noexcept override {
+        ++requests;
+        std::uint32_t flags = 0u;
+        memory.read(flagsAddress, &flags, sizeof(flags));
+        memory.write(flagsAddress, flags | 0x10u);
+        return true;
+    }
+
+    FakeMemory& memory;
+    mutable int moves = 0;
+    mutable int requests = 0;
+    mutable int movesUntilFailure = -1;
+};
 
 struct FakeColorWriter final : overlay::TextColorWriter {
     explicit FakeColorWriter(FakeMemory& fakeMemory) : memory(fakeMemory) {}

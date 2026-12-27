@@ -21,6 +21,7 @@ constexpr std::uintptr_t LevelUpMenuVtableRva = 0x1264A90u;
 constexpr std::size_t MenuStateOffset = 0x60u;
 constexpr std::size_t MenuPendingLevelOffset = 0x70u;
 constexpr std::size_t MenuPendingStatsOffset = 0x74u;
+constexpr std::int32_t MenuStateOpening = 2; // Seen in game on 2026-12-27
 constexpr std::int32_t MenuStateEditingStats = 3;
 constexpr std::size_t MenuLayoutOffset = 0xB0u;
 

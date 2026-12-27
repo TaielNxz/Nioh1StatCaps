@@ -73,6 +73,7 @@ constexpr std::size_t NodePaneOffset = 0x10u;
 constexpr std::uintptr_t TextPaneVtableRva = 0x157EC78u;
 constexpr std::size_t PaneNameOffset = 0xA8u;
 constexpr std::size_t PaneFlagsOffset = 0xECu;
+constexpr std::uint32_t PaneMovedFlag = 0x10u; // The game applies the new position
 constexpr std::uint32_t PaneHiddenFlag = 0x40u;
 constexpr std::uint32_t TextDirectFlag = 0x80000u;
 constexpr std::size_t TextColorOffset = 0x168u;
@@ -87,5 +88,26 @@ constexpr std::size_t PaneSizeOffset = 0xD8u;        // Two int16
 constexpr std::size_t PaneScaleOffset = 0xDCu;       // Two floats
 constexpr std::size_t PaneScreenScaleOffset = 0xE4u; // Two floats
 constexpr std::size_t PaneAnchorOffset = 0xF5u;      // One nibble per axis
+
+// Each column of the eight stats hangs from one invisible group, and the numbers of
+// the level are single texts (section 12). One unit is a pixel of a 1920 x 1080
+// screen. spreadX is where the mod moves them: the level ends up aligned with the
+// stats. The arrows are part of the panel's background, so they stay, and with
+// them the current values.
+constexpr std::uintptr_t GroupPaneVtableRva = 0x1584910u;
+
+struct MovablePane {
+    std::uint32_t component;
+    std::uintptr_t vtableRva;
+    float x;
+    float spreadX;
+};
+
+constexpr std::array<MovablePane, 4> MovablePanes{{
+    {0x1Fu, GroupPaneVtableRva, 0.0f, -12.0f},     // New values of the stats
+    {0x28u, GroupPaneVtableRva, 0.0f, -58.0f},     // Increases of the stats
+    {0x34u, TextPaneVtableRva, -265.0f, -293.0f},  // New level
+    {0x35u, TextPaneVtableRva, -180.0f, -253.0f},  // Increase of the level
+}};
 
 } // namespace nioh::statcaps::game

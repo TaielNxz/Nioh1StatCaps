@@ -23,11 +23,15 @@ struct IconPlacement {
 };
 
 // Places the icons to the right of the "+1" column of the level-up menu. Measured
-// on a 1920 x 1080 screenshot. Other 16:9 sizes scale with it. For any other
+// on a 1920 x 1080 screenshot. If the mod has spread the columns, there is room for
+// larger icons further apart. Other 16:9 sizes scale with it. For any other
 // aspect ratio the menu is assumed to stay centred, which is not verified.
 class IndicatorLayout {
 public:
-    IndicatorLayout(std::uint32_t viewportWidth, std::uint32_t viewportHeight, const IconPlacement& iconPlacement = {}) noexcept;
+    IndicatorLayout(std::uint32_t viewportWidth,
+                    std::uint32_t viewportHeight,
+                    const IconPlacement& iconPlacement = {},
+                    bool areColumnsSpread = false) noexcept;
 
     std::uint32_t iconSize() const noexcept;
 
@@ -35,9 +39,9 @@ public:
     // 100 %: smaller digits are not legible and larger ones reach the next row.
     std::uint32_t valueSize() const noexcept;
 
-    // Each row has three slots. Two icons use the outer ones, so that there is room
-    // for a value under each.
-    static std::size_t slotOf(std::size_t iconIndex, std::size_t iconsInRow) noexcept;
+    // Each row has three slots. With the game's columns, two icons use the outer
+    // ones, so that there is room for a value under each.
+    std::size_t slotOf(std::size_t iconIndex, std::size_t iconsInRow) const noexcept;
 
     // Top-left corner of the icon, without its outline and shadow.
     PixelPosition iconPosition(std::size_t statIndex, std::size_t slot) const noexcept;
@@ -63,6 +67,9 @@ private:
     std::uint32_t sizeInPixels(float size) const noexcept;
 
     IconPlacement placement;
+    bool isSpread = false;
+    float firstIconLeft = 0.0f;
+    float iconSpacing = 0.0f;
     float referenceSize = 0.0f;
     float referenceValueSize = 0.0f;
     float scale = 0.0f;

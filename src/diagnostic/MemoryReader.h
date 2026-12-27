@@ -5,8 +5,9 @@
 
 namespace nioh::statcaps::diagnostic {
 
-// Read-only access to the game's memory. The only thing the mod writes, the
-// colour of some texts, has its own interface (overlay::TextColorWriter).
+// Read-only access to the game's memory. What the mod writes, the
+// colour of some texts and the position of four elements of the menu, has its own
+// interfaces (overlay::TextColorWriter and overlay::ColumnWriter).
 class MemoryReader {
 public:
     virtual ~MemoryReader() = default;

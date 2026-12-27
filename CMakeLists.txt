@@ -36,6 +36,7 @@ statcaps_configure(StatCapsCore)
 
 # Icons and their placement. Only needs the framework's C header.
 add_library(StatCapsOverlay STATIC
+    src/overlay/ColumnSpacer.cpp
     src/overlay/ConfirmedStats.cpp
     src/overlay/IconRaster.cpp
     src/overlay/IconSettings.cpp
@@ -50,6 +51,7 @@ statcaps_configure(StatCapsOverlay)
 # Windows access shared by the DLL and its tests.
 add_library(StatCapsNative STATIC
     native/HostIdentity.cpp
+    native/ProcessColumnWriter.cpp
     native/ProcessMemoryReader.cpp
     native/ProcessTextColorWriter.cpp)
 target_include_directories(StatCapsNative PUBLIC native)
@@ -88,6 +90,11 @@ if(BUILD_TESTING)
     target_link_libraries(NumberColorsTest PRIVATE StatCapsOverlay)
     statcaps_configure(NumberColorsTest)
     add_test(NAME NumberColorsTest COMMAND NumberColorsTest)
+
+    add_executable(ColumnSpacerTest tests/ColumnSpacerTest.cpp)
+    target_link_libraries(ColumnSpacerTest PRIVATE StatCapsOverlay)
+    statcaps_configure(ColumnSpacerTest)
+    add_test(NAME ColumnSpacerTest COMMAND ColumnSpacerTest)
 
     add_executable(CapCurveTest tests/CapCurveTest.cpp)
     target_link_libraries(CapCurveTest PRIVATE StatCapsCore)

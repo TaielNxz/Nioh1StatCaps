@@ -1,4 +1,5 @@
 #include "HostIdentity.h"
+#include "ProcessColumnWriter.h"
 #include "ProcessMemoryReader.h"
 #include "ProcessTextColorWriter.h"
 #include "TestSupport.h"
@@ -51,6 +52,22 @@ void writesOnlyAColor() {
     void* const page = VirtualAlloc(nullptr, 4096u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     require(page != nullptr && VirtualFree(page, 0u, MEM_RELEASE) != FALSE, "VirtualAlloc failed");
     require(!writer.write(reinterpret_cast<std::uintptr_t>(page), {}) && !writer.write(0u, {}),
+            "A released page must fail without crashing");
+}
+
+void movesOnlyAColumn() {
+    const native::ProcessColumnWriter writer;
+    std::array<float, 3> position{1.0f, 2.0f, 3.0f};
+    std::array<std::uint32_t, 3> flags{0u, 0x13980u, 0u};
+    const auto positionAddress = reinterpret_cast<std::uintptr_t>(&position[1]);
+    const auto flagsAddress = reinterpret_cast<std::uintptr_t>(&flags[1]);
+    require(writer.move(positionAddress, flagsAddress, -42.0f), "A valid write failed");
+    require(position == std::array<float, 3>{1.0f, -42.0f, 3.0f}, "Wrote outside the position");
+    require(flags == std::array<std::uint32_t, 3>{0u, 0x13990u, 0u}, "Only one mark may change");
+    void* const page = VirtualAlloc(nullptr, 4096u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    require(page != nullptr && VirtualFree(page, 0u, MEM_RELEASE) != FALSE, "VirtualAlloc failed");
+    const auto released = reinterpret_cast<std::uintptr_t>(page);
+    require(!writer.move(released, flagsAddress, 1.0f) && !writer.requestUpdate(released) && !writer.requestUpdate(0u),
             "A released page must fail without crashing");
 }
 
@@ -118,6 +135,7 @@ int main(int argc, char** argv) {
     overlayDll = argv[2];
     return test::runTests({{"reads only accessible pages", readsOnlyAccessiblePages},
                            {"writes only a color", writesOnlyAColor},
+                           {"moves only a column", movesOnlyAColumn},
                            {"detects foreign code", detectsForeignCode},
                            {"rejects other executables", rejectsOtherExecutables},
                            {"stays inactive outside the game", staysInactiveOutsideTheGame}});

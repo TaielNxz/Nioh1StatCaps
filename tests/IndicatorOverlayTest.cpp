@@ -35,13 +35,18 @@ struct Scene {
     FakeFramework framework;
     std::vector<std::string> log;
     std::vector<std::string> numberLog;
+    std::vector<std::string> columnLog;
     IconSettings settings;
     int settingsLoads = 0;
     MenuDimmer::TimePoint now{std::chrono::hours(1)};
     FakeColorWriter writer{memory};
-    IndicatorOverlay overlay{framework.api, memory, writer, ImageBase,
+    FakeColumnWriter columnWriter{memory};
+    IndicatorOverlay overlay{framework.api, memory, writer, columnWriter, ImageBase,
                              [this](const std::string& line) {
-                                 (line.rfind("numbers:", 0u) == 0u ? numberLog : log).push_back(line);
+                                 (line.rfind("numbers:", 0u) == 0u   ? numberLog
+                                  : line.rfind("columns:", 0u) == 0u ? columnLog
+                                                                     : log)
+                                     .push_back(line);
                              },
                              [this] {
                                  ++settingsLoads;
@@ -174,6 +179,54 @@ void colorsThePanelNumbers() {
     scene.framework.renderFrame();
     require(colorOf(scene.memory, 0x6Bu) == White && colorOf(scene.memory, 0x81u) == Blue,
             "Taking the points back must restore the game's colours");
+}
+
+void makesRoomForTheIcons() {
+    Scene scene;
+    addPanel(scene.memory);
+    addColumns(scene.memory);
+    const auto frame = [&] {
+        scene.framework.renderFrame();
+        applyMoves(scene.memory);
+    };
+    const auto iconLeft = [&](std::size_t index) {
+        const FakeFramework::Draw& draw = scene.framework.draws.at(index);
+        const float size = scene.framework.textures.at(draw.texture).width == rasterizeEffect(caps::Effect::Life, 20u).width ? 20.0f : 16.0f;
+        return draw.x + (draw.width - size) / 2.0f;
+    };
+    scene.memory.write(Menu + 0x60u, std::int32_t{0});
+    frame();
+    require(columnPositions(scene.memory) == GameColumns, "A closed menu must not change");
+    const int created = scene.framework.texturesCreated;
+    scene.memory.write(Menu + 0x60u, std::int32_t{2});
+    frame();
+    require(columnPositions(scene.memory) == SpreadColumns && scene.framework.draws.empty(),
+            "The columns must move while the menu opens");
+    scene.memory.write(Menu + 0x60u, std::int32_t{3});
+    frame();
+    require(scene.settingsLoads == 1 && scene.framework.texturesCreated == created, "Opening must not cause a hitch");
+    require(iconLeft(0u) == 773.0f && iconLeft(2u) == 773.0f && iconLeft(3u) == 805.0f, "Wrong icons");
+
+    scene.settings.hasSpreadColumns = false;
+    scene.memory.write(Menu + 0x60u, std::int32_t{8});
+    frame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{2});
+    frame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{3});
+    frame();
+    require(columnPositions(scene.memory) == GameColumns, "Off must put the columns back");
+    require(iconLeft(0u) == 814.0f && iconLeft(3u) == 850.0f, "Off must bring back the previous icons");
+}
+
+void spreadsOnlyForTheIcons() {
+    for (bool IconSettings::*const part : {&IconSettings::isEnabled, &IconSettings::hasIcons, &IconSettings::hasSpreadColumns}) {
+        Scene scene;
+        addPanel(scene.memory);
+        addColumns(scene.memory);
+        scene.settings.*part = false;
+        scene.framework.renderFrame();
+        require(scene.columnWriter.moves == 0 && scene.columnWriter.requests == 0, "Nothing may be written");
+    }
 }
 
 void leavesTheNumbersAloneWhenOff() {
@@ -398,6 +451,7 @@ bool areEqual(const IconSettings& a, const IconSettings& b) {
            a.numberReducedTint == b.numberReducedTint && a.numberMinimalTint == b.numberMinimalTint &&
            a.numberCappedTint == b.numberCappedTint && a.isEnabled == b.isEnabled && a.hasIcons == b.hasIcons &&
            a.hasIconColors == b.hasIconColors && a.hasSharedValues == b.hasSharedValues && a.marksCappedValue == b.marksCappedValue &&
+           a.hasSpreadColumns == b.hasSpreadColumns &&
            a.hiddenEffects == b.hiddenEffects && a.placement == b.placement;
 }
 
@@ -422,10 +476,10 @@ void parsesSettings() {
 }
 
 void parsesTheVisibilityAndPlacement() {
-    const LoadedSettings loaded = parse("Enabled=off\nIcons=off\nIconColors=off\nSharedValues=off\nNumberCappedValue=off\n"
+    const LoadedSettings loaded = parse("Enabled=off\nIcons=off\nIconColors=off\nSharedValues=off\nSpreadColumns=off\nNumberCappedValue=off\n"
                                         "IconSize=50\nIconOffsetX=-2000\nIconOffsetY=+15\n");
     IconSettings expected;
-    expected.isEnabled = expected.hasIcons = expected.hasIconColors = expected.hasSharedValues = expected.marksCappedValue = false;
+    expected.isEnabled = expected.hasIcons = expected.hasIconColors = expected.hasSharedValues = expected.hasSpreadColumns = expected.marksCappedValue = false;
     expected.placement = {50, -2000, 15};
     require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
 
@@ -601,8 +655,8 @@ void scalesWithTheResolution() {
     const IndicatorLayout base(1920u, 1080u);
     require(base.iconSize() == 16u && base.iconPosition(0u, 0u).x == 814 && base.iconPosition(0u, 0u).y == 165,
             "Wrong position at 1080p");
-    require(IndicatorLayout::slotOf(0u, 1u) == 0u && IndicatorLayout::slotOf(1u, 2u) == 2u &&
-                IndicatorLayout::slotOf(1u, 3u) == 1u && IndicatorLayout::slotOf(2u, 3u) == 2u,
+    require(base.slotOf(0u, 1u) == 0u && base.slotOf(1u, 2u) == 2u &&
+                base.slotOf(1u, 3u) == 1u && base.slotOf(2u, 3u) == 2u,
             "Two icons must use the outer slots");
     require(base.valueSize() == 16u && base.valuePosition(0u, 0u).x == 814 && base.valuePosition(0u, 0u).y == 181,
             "Wrong value at 1080p");
@@ -617,6 +671,24 @@ void scalesWithTheResolution() {
             "Wrong position at 2160p");
     const IndicatorLayout wide(2560u, 1080u);
     require(wide.iconPosition(0u, 0u).x == 814 + 320, "A wider screen must keep the menu centred");
+}
+
+void usesTheRoomOfSpreadColumns() {
+    const IndicatorLayout base(1920u, 1080u, {}, true);
+    require(base.iconSize() == 20u && base.iconPosition(0u, 0u).x == 773 && base.iconPosition(0u, 0u).y == 163 &&
+                base.iconPosition(0u, 2u).x == 837,
+            "Wrong icons");
+    require(base.slotOf(1u, 2u) == 1u && base.slotOf(2u, 3u) == 2u, "The icons must line up in columns");
+    require(base.valueSize() == 16u && base.valuePosition(0u, 0u).x == 775 && base.valuePosition(0u, 0u).y == 183,
+            "Wrong value");
+    for (std::size_t stat = 0u; stat < 7u; ++stat) {
+        require(base.valuePosition(stat, 0u).y + 16 <= base.iconPosition(stat + 1u, 0u).y, "A value reaches the next row");
+    }
+    require(!base.isBehindConfirm(3u, 0u) && base.isBehindConfirm(4u, 2u), "Wrong rows behind the box");
+    const IndicatorLayout small(1920u, 1080u, {50, 0, 0}, true);
+    require(small.iconSize() == 10u && small.valueSize() == 12u && small.iconPosition(0u, 1u).x == 805, "Small icons");
+    const IndicatorLayout huge(1920u, 1080u, {200, 0, 0}, true);
+    require(huge.iconPosition(0u, 1u).x - huge.iconPosition(0u, 0u).x >= 40, "Large icons must not overlap");
 }
 
 void drawsDistinctIconsWithinTheirCanvas() {
@@ -662,6 +734,8 @@ int main(int argc, char** argv) {
                            {"applies the settings", appliesTheSettings},
                            {"colors the panel numbers", colorsThePanelNumbers},
                            {"leaves the numbers alone when off", leavesTheNumbersAloneWhenOff},
+                           {"makes room for the icons", makesRoomForTheIcons},
+                           {"spreads only for the icons", spreadsOnlyForTheIcons},
                            {"draws icons without the panel", drawsIconsWithoutThePanel},
                            {"parses settings", parsesSettings},
                            {"turns each part off", turnsEachPartOff},
@@ -682,5 +756,6 @@ int main(int argc, char** argv) {
                            {"recovers from texture errors", recoversFromTextureErrors},
                            {"logs only changes", logsOnlyChanges},
                            {"scales with the resolution", scalesWithTheResolution},
+                           {"uses the room of spread columns", usesTheRoomOfSpreadColumns},
                            {"draws distinct icons within their canvas", drawsDistinctIconsWithinTheirCanvas}});
 }

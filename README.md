@@ -55,11 +55,21 @@ A la derecha del «+1» aparece un icono por efecto, en este orden:
 | Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (escudo con calavera) |
 | Espíritu | Potencia onmyo, vínculo con el espíritu guardián (magatama), reino yokai |
 
-Al subir a la vez dos estadísticas que comparten un efecto, debajo de cada icono aparece cuánto aporta la suya con los puntos añadidos, del mismo color. Un 0 indica que esa estadística no suma nada. Si se sube una sola no se muestra, porque es el aumento del panel derecho. El peso va con un decimal, como en el menú. Los números siguen a `IconSize` solo entre el 75 % y el 100 %, para que se lean y no tapen la fila siguiente.
+Al subir a la vez dos estadísticas que comparten un efecto, debajo de cada icono aparece cuánto aporta la suya con los puntos añadidos, del mismo color. Un 0 indica que esa estadística no suma nada. Si se sube una sola no se muestra, porque es el aumento del panel derecho. El peso va con un decimal, como en el menú. Los aportes siguen a `IconSize` solo entre el 75 % y el 100 %, para que se lean y no tapen la fila siguiente.
 
 Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de su lista, y el amarillo de la rareza «poco común»), más apagados para que un icono relleno no destaque más que los números.
 
 Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda y con el cartel que confirma la subida, igual que el resto del menú. Con ese cartel también desaparecen los iconos que quedarían encima de él.
+
+## Espacio para los iconos
+
+Con `SpreadColumns`, el mod corre a la izquierda el valor nuevo (12 píxeles a 1920 × 1080) y el aumento (58) de las ocho estadísticas, y alinea con ellos los de la línea de nivel. El valor actual y la flecha se quedan en su sitio: la flecha es parte del fondo del panel. Los iconos pasan de 16 a 20 píxeles, con 32 de separación.
+
+- El juego agrupa cada columna, así que el mod solo escribe cuatro posiciones horizontales (dos columnas y dos números del nivel) y, en cada una, la marca que pide aplicarla.
+- Se mueven las cuatro o ninguna. Si alguna no está donde se espera o el juego no aplica el cambio, vuelven a su sitio y los iconos usan la disposición compacta.
+- Con `SpreadColumns = Off` la tabla queda como la del juego.
+
+**Estado:** probado en Nioh a 1920 × 1080 el 2026-12-27, también al cerrar y volver a abrir el menú. Falta probar en el juego `SpreadColumns = Off`.
 
 ## Números del panel derecho
 
@@ -69,7 +79,7 @@ Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su
 - Si se suben dos estadísticas que comparten efecto, manda la seleccionada. Si no es una de ellas, se usa el peor color.
 - Al quitar los puntos vuelven los colores del juego. Las filas sin icono no cambian.
 
-**Es lo único que el mod escribe en la memoria del juego:** los 16 bytes de color de esos textos. No toca estadísticas, partida ni tabla. Antes de escribir comprueba que cada texto sea el esperado; si falta alguno, no colorea ninguno y lo indica en el registro.
+**Junto con las cuatro posiciones anteriores, es lo único que el mod escribe en la memoria del juego:** los 16 bytes de color de esos textos. No toca estadísticas, partida ni tabla. Antes de escribir comprueba que cada texto sea el esperado; si falta alguno, no colorea ninguno y lo indica en el registro.
 
 **Estado:** probado en Nioh a 1920 × 1080 el 2026-12-27.
 
@@ -85,6 +95,7 @@ Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su
 | `Icons` | Los iconos |
 | `IconColors` | El color de los iconos. En `Off` quedan con `IdleColor` |
 | `SharedValues` | Los aportes debajo de los iconos cuando se comparte un efecto. Necesita `Icons` |
+| `SpreadColumns` | El movimiento de los valores nuevos y los aumentos para dar espacio a los iconos. Necesita `Icons` |
 | `NumberColors` | El color de los números del panel derecho |
 | `NumberCappedValue` | El rojo en el valor actual cuando el efecto ya no aumenta. Necesita `NumberColors` |
 | `ShowLife`, `ShowKi`, `ShowEquipWeight`, `ShowKiPulse`, `ShowNinjutsuPower`, `ShowNinjutsuCapacity`, `ShowOnmyoPower`, `ShowOnmyoCapacity`, `ShowGuardianSpiritBond`, `ShowYokaiRealmResistance` | Cada efecto: su icono, su aporte y el color de su número. Los demás iconos de la fila ocupan el hueco |
@@ -94,7 +105,7 @@ Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su
 | Clave | Valor por defecto | Uso |
 |---|---|---|
 | `ColorMode` | `Raised` | `Raised`: solo toman color los iconos de la estadística que se sube. `Always`: color siempre |
-| `IconSize` | `100` | Tamaño en %, de 50 a 200. Con más de 100, las filas de tres iconos pueden salirse del menú o tapar el aumento |
+| `IconSize` | `100` | Tamaño en %, de 50 a 200. Con más de 125 (100 si `SpreadColumns` está en `Off`), las filas de tres iconos pueden salirse del menú o tapar el aumento |
 | `IconOffsetX`, `IconOffsetY` | `0` | Desplazamiento a la derecha y hacia abajo, de -2000 a 2000, en píxeles de una pantalla de 1920 × 1080 |
 | `IdleColor` | `#DEDCD6` | Icono sin subir la estadística |
 
@@ -111,10 +122,10 @@ Sin el archivo, o si un valor no es válido, se usan los valores por defecto. El
 
 ## Instalar
 
-Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks. En la memoria del juego solo escribe el color de los números del panel derecho.
+Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks. En la memoria del juego solo escribe el color de los números del panel derecho y la posición de los valores nuevos y los aumentos.
 
 - **Instalar:** con Nioh cerrado, copiar `Nioh1StatCaps.dll` y `Nioh1StatCaps.ini` a `mods/Nioh1StatCaps/` dentro de la carpeta del juego.
-- **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo. Las líneas `numbers:` se refieren a los números del panel.
+- **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo. Las líneas `numbers:` se refieren a los números del panel y las `columns:`, a las columnas.
 - **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
 
 **Sin verificar en el juego:** la colocación en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.

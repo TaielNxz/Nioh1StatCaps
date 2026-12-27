@@ -15,7 +15,8 @@
 
 namespace nioh::statcaps::overlay {
 
-// The only thing the mod may change in the game's memory: the colour of a text.
+// Changes the colour of a text. With ColumnWriter, the only things that the mod may
+// change in the game's memory.
 class TextColorWriter {
 public:
     virtual ~TextColorWriter() = default;
