@@ -13,12 +13,12 @@ namespace {
 
 constexpr int RetryFrames = 60;
 constexpr int MaxReports = 200;
-constexpr std::size_t EffectCount = static_cast<std::size_t>(caps::Effect::YokaiRealmResistance) + 1u;
 
 } // namespace
 
 IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                                    const diagnostic::MemoryReader& memoryReader,
+                                   const TextColorWriter& colorWriter,
                                    std::uintptr_t gameImageBase,
                                    Log logWriter,
                                    SettingsLoader settingsLoader,
@@ -28,7 +28,8 @@ IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
       imageBase(gameImageBase),
       log(std::move(logWriter)),
       loadSettings(std::move(settingsLoader)),
-      clock(std::move(clockSource)) {}
+      clock(std::move(clockSource)),
+      numberColors(memoryReader, colorWriter, gameImageBase, log) {}
 
 bool IndicatorOverlay::registerSurface() {
     NiohUiSurfaceDescV1 surface{};
@@ -87,6 +88,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         curves.clear();
         confirmedStats.reset();
         dimmer.reset();
+        numberColors.reset();
         reportState(std::string("waiting: ") + diagnostic::describe(status));
         return;
     }
@@ -98,6 +100,7 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         framesUntilRetry = RetryFrames;
         return;
     }
+    updateNumbers(stats);
     if (game.is_common_window_open != 0u || game.is_pause_menu_open != 0u) {
         reportState(game.is_common_window_open != 0u ? "hidden: game dialog open" : "hidden: pause menu open");
         return;
@@ -136,7 +139,7 @@ bool IndicatorOverlay::createIcons(std::uint32_t iconSize) {
     const auto createIcon = [this](const IconImage& image) {
         return Icon{api.create_texture_rgba(image.width, image.height, image.rgba.data()), image.width, image.padding};
     };
-    for (std::size_t effect = 0u; effect < EffectCount; ++effect) {
+    for (std::size_t effect = 0u; effect < caps::EffectCount; ++effect) {
         effectIcons.push_back(createIcon(rasterizeEffect(static_cast<caps::Effect>(effect), iconSize)));
         if (effectIcons.back().texture == 0u) {
             return false;
@@ -170,6 +173,21 @@ bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
     }
     curvesLimit = statLimit;
     return true;
+}
+
+void IndicatorOverlay::updateNumbers(const diagnostic::MenuStats& stats) {
+    NumberColors::EffectTints tints;
+    std::array<bool, caps::EffectCount> capped{};
+    if (settings.hasNumberColors) {
+        const EffectBands bands = bandsOfRaisedStats(curves, stats, confirmedStats.values());
+        for (std::size_t effect = 0u; effect < bands.size(); ++effect) {
+            if (bands[effect]) {
+                tints[effect] = settings.numberTintFor(*bands[effect]);
+                capped[effect] = *bands[effect] == caps::CapBand::Capped;
+            }
+        }
+    }
+    numberColors.update(stats.menuLayout, tints, capped);
 }
 
 void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,

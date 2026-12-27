@@ -1,6 +1,7 @@
 #include "HostIdentity.h"
 #include "Nioh1UiFrameworkApi.h"
 #include "ProcessMemoryReader.h"
+#include "ProcessTextColorWriter.h"
 #include "overlay/IconSettings.h"
 #include "overlay/IndicatorOverlay.h"
 
@@ -65,8 +66,9 @@ overlay::IconSettings loadSettings(const std::filesystem::path& file, LogFile& l
 
 void startOverlay(LogFile& log, const std::filesystem::path& settingsFile) {
     static const native::ProcessMemoryReader memory;
+    static const native::ProcessTextColorWriter colorWriter;
     const auto imageBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    log.write("Nioh1StatCaps started (reads the game, never writes to it)");
+    log.write("Nioh1StatCaps started (only writes the colour of the level-up panel's numbers)");
 
     std::string reason;
     if (!native::waitForSupportedGame(memory, imageBase, reason)) {
@@ -81,7 +83,7 @@ void startOverlay(LogFile& log, const std::filesystem::path& settingsFile) {
 
     // Never destroyed: the framework may call it until the process ends.
     auto* overlay = new overlay::IndicatorOverlay(
-        *api, memory, imageBase, [&log](const std::string& message) { log.write(message); },
+        *api, memory, colorWriter, imageBase, [&log](const std::string& message) { log.write(message); },
         [&log, settingsFile, lastReport = std::string()]() mutable {
             return loadSettings(settingsFile, log, lastReport);
         });

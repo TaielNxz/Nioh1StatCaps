@@ -25,6 +25,8 @@ enum class Effect {
     YokaiRealmResistance
 };
 
+constexpr std::size_t EffectCount = static_cast<std::size_t>(Effect::YokaiRealmResistance) + 1u;
+
 struct EffectSource {
     Stat stat;
     Effect effect;

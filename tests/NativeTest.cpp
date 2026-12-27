@@ -1,9 +1,11 @@
 #include "HostIdentity.h"
 #include "ProcessMemoryReader.h"
+#include "ProcessTextColorWriter.h"
 #include "TestSupport.h"
 
 #include <windows.h>
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -39,6 +41,17 @@ void readsOnlyAccessiblePages() {
     VirtualFree(pages, 0u, MEM_RELEASE);
     require(readInside && value == 42u, "A valid read failed");
     require(!readAcross && !readNull, "An invalid read must fail without crashing");
+}
+
+void writesOnlyAColor() {
+    const native::ProcessTextColorWriter writer;
+    std::array<std::uint32_t, 6> values{1u, 2u, 3u, 4u, 5u, 6u};
+    require(writer.write(reinterpret_cast<std::uintptr_t>(&values[1]), {7u, 7u, 7u, 7u}), "A valid write failed");
+    require(values == std::array<std::uint32_t, 6>{1u, 7u, 7u, 7u, 7u, 6u}, "Wrote outside the colour");
+    void* const page = VirtualAlloc(nullptr, 4096u, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    require(page != nullptr && VirtualFree(page, 0u, MEM_RELEASE) != FALSE, "VirtualAlloc failed");
+    require(!writer.write(reinterpret_cast<std::uintptr_t>(page), {}) && !writer.write(0u, {}),
+            "A released page must fail without crashing");
 }
 
 void detectsForeignCode() {
@@ -102,6 +115,7 @@ int main(int argc, char** argv) {
     diagnosticDll = argv[1];
     overlayDll = argv[2];
     return test::runTests({{"reads only accessible pages", readsOnlyAccessiblePages},
+                           {"writes only a color", writesOnlyAColor},
                            {"detects foreign code", detectsForeignCode},
                            {"rejects other executables", rejectsOtherExecutables},
                            {"stays inactive outside the game", staysInactiveOutsideTheGame}});

@@ -8,6 +8,7 @@
 #include "overlay/ConfirmedStats.h"
 #include "overlay/MenuDimmer.h"
 #include "overlay/IconSettings.h"
+#include "overlay/NumberColors.h"
 
 #include <cstdint>
 #include <functional>
@@ -16,7 +17,7 @@
 
 namespace nioh::statcaps::overlay {
 
-// Draws the cap icons while the level-up menu is open. Only reads game memory.
+// Draws the cap icons while the level-up menu is open and colours the panel's numbers.
 // The framework calls it on the render thread. The object, the API table and the
 // log must outlive the registered surface, which is never removed.
 class IndicatorOverlay {
@@ -27,6 +28,7 @@ public:
 
     IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                      const diagnostic::MemoryReader& memoryReader,
+                     const TextColorWriter& colorWriter,
                      std::uintptr_t gameImageBase,
                      Log logWriter,
                      SettingsLoader settingsLoader,
@@ -51,6 +53,7 @@ private:
     bool createIcons(std::uint32_t iconSize);
     void releaseIcons() noexcept;
     bool prepareCurves(std::size_t statLimit);
+    void updateNumbers(const diagnostic::MenuStats& stats);
     void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats, bool isConfirmVisible);
     void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
     void reportState(const std::string& state);
@@ -69,6 +72,7 @@ private:
     IconSettings settings;
     ConfirmedStats confirmedStats;
     MenuDimmer dimmer;
+    NumberColors numberColors;
     int framesUntilRetry = 0;
     std::string lastState;
     int reportCount = 0;

@@ -48,10 +48,14 @@ struct StatSnapshot {
     }
 };
 
+constexpr std::int32_t NoSelectedStat = -1;
+
 struct MenuStats {
     std::array<std::int32_t, game::StatCount> pending{};
     std::array<std::int32_t, game::StatCount> confirmed{};
     std::int32_t statLimit = 0;
+    std::int32_t selectedStat = NoSelectedStat;
+    std::uintptr_t menuLayout = 0u; // Zero if unknown
 };
 
 const char* describe(CaptureStatus status) noexcept;

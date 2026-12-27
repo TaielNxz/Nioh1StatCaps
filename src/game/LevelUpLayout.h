@@ -22,6 +22,13 @@ constexpr std::size_t MenuStateOffset = 0x60u;
 constexpr std::size_t MenuPendingLevelOffset = 0x70u;
 constexpr std::size_t MenuPendingStatsOffset = 0x74u;
 constexpr std::int32_t MenuStateEditingStats = 3;
+constexpr std::size_t MenuLayoutOffset = 0xB0u;
+
+// List of the eight stats. Found statically (section 10 of the report) and checked
+// in game on 2026-12-27.
+constexpr std::size_t MenuStatListOffset = 0x68u;
+constexpr std::uintptr_t StatListVtableRva = 0x12693C0u;
+constexpr std::size_t StatListSelectionOffset = 0x10u;
 
 // Menu::Help, the window that the level-up menu opens on top of itself. Same
 // state offset. Found statically (section 7 of the research report) and checked

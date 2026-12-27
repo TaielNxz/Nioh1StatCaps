@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <fstream>
 #include <string_view>
+#include <utility>
 
 namespace nioh::statcaps::overlay {
 
@@ -37,6 +38,34 @@ bool parseColorMode(const std::string& value, ColorMode& mode) {
     return true;
 }
 
+bool parseSwitch(const std::string& value, bool& isOn) {
+    if (value != "on" && value != "off") {
+        return false;
+    }
+    isOn = value == "on";
+    return true;
+}
+
+std::uint32_t* findTint(const std::string& key, IconSettings& settings) {
+    const std::pair<std::string_view, std::uint32_t*> tints[]{
+        {"idlecolor", &settings.idleTint},
+        {"fullcolor", &settings.fullTint},
+        {"reducedcolor", &settings.reducedTint},
+        {"minimalcolor", &settings.minimalTint},
+        {"cappedcolor", &settings.cappedTint},
+        {"numberfullcolor", &settings.numberFullTint},
+        {"numberreducedcolor", &settings.numberReducedTint},
+        {"numberminimalcolor", &settings.numberMinimalTint},
+        {"numbercappedcolor", &settings.numberCappedTint},
+    };
+    for (const auto& [name, tint] : tints) {
+        if (name == key) {
+            return tint;
+        }
+    }
+    return nullptr;
+}
+
 bool applyLine(const std::string& line, IconSettings& settings) {
     const std::size_t separator = line.find('=');
     if (separator == std::string::npos) {
@@ -47,19 +76,11 @@ bool applyLine(const std::string& line, IconSettings& settings) {
     if (key == "colormode") {
         return parseColorMode(value, settings.colorMode);
     }
-    if (key == "idlecolor") {
-        return parseColor(value, settings.idleTint);
+    if (key == "numbercolors") {
+        return parseSwitch(value, settings.hasNumberColors);
     }
-    if (key == "fullcolor") {
-        return parseColor(value, settings.fullTint);
-    }
-    if (key == "reducedcolor") {
-        return parseColor(value, settings.reducedTint);
-    }
-    if (key == "minimalcolor") {
-        return parseColor(value, settings.minimalTint);
-    }
-    return key == "cappedcolor" && parseColor(value, settings.cappedTint);
+    std::uint32_t* const tint = findTint(key, settings);
+    return tint != nullptr && parseColor(value, *tint);
 }
 
 } // namespace
@@ -79,6 +100,20 @@ std::uint32_t IconSettings::tintFor(caps::CapBand band, bool isRaised) const noe
         return cappedTint;
     }
     return idleTint;
+}
+
+std::uint32_t IconSettings::numberTintFor(caps::CapBand band) const noexcept {
+    switch (band) {
+    case caps::CapBand::Full:
+        return numberFullTint;
+    case caps::CapBand::Reduced:
+        return numberReducedTint;
+    case caps::CapBand::Minimal:
+        return numberMinimalTint;
+    case caps::CapBand::Capped:
+        break;
+    }
+    return numberCappedTint;
 }
 
 LoadedSettings parseIconSettings(std::istream& input) {

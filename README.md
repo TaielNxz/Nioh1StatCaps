@@ -59,9 +59,21 @@ Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de s
 
 Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda y con el cartel que confirma la subida, igual que el resto del menú. Con ese cartel también desaparecen los iconos que quedarían encima de él.
 
+## Números del panel derecho
+
+Al subir puntos, el valor nuevo y el aumento de cada efecto toman el color de su icono, en un tono más vivo porque la letra es fina. Solo cambian los efectos que alimenta la estadística que se sube.
+
+- Si el efecto llegó a su límite y no aumenta, se pone en rojo el valor actual.
+- Si se suben dos estadísticas que comparten efecto, manda la seleccionada. Si no es una de ellas, se usa el peor color.
+- Al quitar los puntos vuelven los colores del juego. Las filas sin icono no cambian.
+
+**Es lo único que el mod escribe en la memoria del juego:** los 16 bytes de color de esos textos. No toca estadísticas, partida ni tabla. Antes de escribir comprueba que cada texto sea el esperado; si falta alguno, no colorea ninguno y lo indica en el registro.
+
+**Estado:** probado en Nioh a 1920 × 1080 el 2026-12-27.
+
 ## Configuración
 
-`Nioh1StatCaps.ini`, junto a la DLL, permite cambiar los iconos con el juego abierto: se vuelve a leer cada vez que se abre el menú de subida de nivel.
+`Nioh1StatCaps.ini`, junto a la DLL, permite cambiar los colores con el juego abierto: se vuelve a leer cada vez que se abre el menú de subida de nivel.
 
 | Clave | Valor por defecto | Uso |
 |---|---|---|
@@ -71,15 +83,20 @@ Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen.
 | `ReducedColor` | `#C8B060` | Del 25 % al 75 % |
 | `MinimalColor` | `#CC8648` | Menos del 25 % |
 | `CappedColor` | `#C8605E` | No vuelve a subir |
+| `NumberColors` | `On` | `On` u `Off`: colorear los números del panel derecho |
+| `NumberFullColor` | `#4BF066` | Número: 75 % o más |
+| `NumberReducedColor` | `#FFE064` | Número: del 25 % al 75 % |
+| `NumberMinimalColor` | `#FF9833` | Número: menos del 25 % |
+| `NumberCappedColor` | `#FF6464` | Número: no vuelve a subir |
 
 Sin el archivo, o si un valor no es válido, se usan los valores por defecto. El registro indica la primera línea ignorada.
 
 ## Instalar
 
-Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks ni escribe en la memoria del juego.
+Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks. En la memoria del juego solo escribe el color de los números del panel derecho.
 
 - **Instalar:** con Nioh cerrado, copiar `Nioh1StatCaps.dll` y `Nioh1StatCaps.ini` a `mods/Nioh1StatCaps/` dentro de la carpeta del juego.
-- **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo.
+- **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo. Las líneas `numbers:` se refieren a los números del panel.
 - **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
 
 **Sin verificar en el juego:** posición en resoluciones distintas de 1920 × 1080, pantallas que no sean 16:9, otros idiomas, el límite de 200 y el aspecto durante las animaciones del menú.

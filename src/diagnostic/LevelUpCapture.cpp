@@ -7,15 +7,6 @@ namespace nioh::statcaps::diagnostic {
 
 namespace {
 
-template <typename Value>
-bool readValue(const MemoryReader& memory, std::uintptr_t address, Value& value) noexcept {
-    return memory.read(address, &value, sizeof(value));
-}
-
-bool readPointer(const MemoryReader& memory, std::uintptr_t address, std::uintptr_t& pointer) noexcept {
-    return readValue(memory, address, pointer) && pointer != 0u;
-}
-
 CaptureStatus findEditingMenu(const MemoryReader& memory, std::uintptr_t imageBase, std::uintptr_t& menu) noexcept {
     std::uintptr_t menuManager = 0u;
     if (!readPointer(memory, imageBase + game::MenuManagerRva, menuManager) ||
@@ -94,6 +85,17 @@ CaptureStatus readStatsOnce(const MemoryReader& memory, std::uintptr_t imageBase
     return CaptureStatus::Ok;
 }
 
+// Optional: the caps do not depend on the selection.
+std::int32_t readSelectedStat(const MemoryReader& memory, std::uintptr_t imageBase, std::uintptr_t menu) noexcept {
+    std::uintptr_t list = 0u;
+    std::uintptr_t vtable = 0u;
+    std::int32_t selected = NoSelectedStat;
+    const bool isRead = readPointer(memory, menu + game::MenuStatListOffset, list) &&
+                        readPointer(memory, list, vtable) && vtable == imageBase + game::StatListVtableRva &&
+                        readValue(memory, list + game::StatListSelectionOffset, selected);
+    return isRead ? selected : NoSelectedStat;
+}
+
 WindowPhase readWindowPhase(const MemoryReader& memory,
                             std::uintptr_t imageBase,
                             std::size_t slot,
@@ -150,6 +152,10 @@ CaptureStatus captureMenuStats(const MemoryReader& memory, std::uintptr_t imageB
         !readValue(memory, saveData + game::SaveStatsOffset, stats.confirmed) ||
         !readStatLimit(memory, saveData, stats.statLimit)) {
         return CaptureStatus::SaveDataUnavailable;
+    }
+    stats.selectedStat = readSelectedStat(memory, imageBase, menu);
+    if (!readValue(memory, menu + game::MenuLayoutOffset, stats.menuLayout)) {
+        stats.menuLayout = 0u;
     }
     return CaptureStatus::Ok;
 }

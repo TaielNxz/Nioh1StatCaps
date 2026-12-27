@@ -27,7 +27,8 @@ add_library(StatCapsCore STATIC
     src/caps/CapCurve.cpp
     src/caps/EffectCatalog.cpp
     src/diagnostic/CaptureReport.cpp
-    src/diagnostic/LevelUpCapture.cpp)
+    src/diagnostic/LevelUpCapture.cpp
+    src/diagnostic/PanelTexts.cpp)
 target_include_directories(StatCapsCore PUBLIC src)
 statcaps_configure(StatCapsCore)
 
@@ -38,7 +39,8 @@ add_library(StatCapsOverlay STATIC
     src/overlay/IconSettings.cpp
     src/overlay/IndicatorLayout.cpp
     src/overlay/IndicatorOverlay.cpp
-    src/overlay/MenuDimmer.cpp)
+    src/overlay/MenuDimmer.cpp
+    src/overlay/NumberColors.cpp)
 target_include_directories(StatCapsOverlay PUBLIC "${NIOH_UI_FRAMEWORK_INCLUDE_DIR}")
 target_link_libraries(StatCapsOverlay PUBLIC StatCapsCore)
 statcaps_configure(StatCapsOverlay)
@@ -46,7 +48,8 @@ statcaps_configure(StatCapsOverlay)
 # Windows access shared by the DLL and its tests.
 add_library(StatCapsNative STATIC
     native/HostIdentity.cpp
-    native/ProcessMemoryReader.cpp)
+    native/ProcessMemoryReader.cpp
+    native/ProcessTextColorWriter.cpp)
 target_include_directories(StatCapsNative PUBLIC native)
 target_link_libraries(StatCapsNative PUBLIC StatCapsCore bcrypt)
 statcaps_configure(StatCapsNative)
@@ -78,6 +81,11 @@ if(BUILD_TESTING)
     statcaps_configure(IndicatorOverlayTest)
     add_test(NAME IndicatorOverlayTest COMMAND IndicatorOverlayTest
         "${CMAKE_CURRENT_SOURCE_DIR}/config/Nioh1StatCaps.ini")
+
+    add_executable(NumberColorsTest tests/NumberColorsTest.cpp)
+    target_link_libraries(NumberColorsTest PRIVATE StatCapsOverlay)
+    statcaps_configure(NumberColorsTest)
+    add_test(NAME NumberColorsTest COMMAND NumberColorsTest)
 
     add_executable(CapCurveTest tests/CapCurveTest.cpp)
     target_link_libraries(CapCurveTest PRIVATE StatCapsCore)

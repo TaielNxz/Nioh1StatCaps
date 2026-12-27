@@ -27,7 +27,15 @@ struct IconSettings {
     std::uint32_t minimalTint = packColor(204u, 134u, 72u);
     std::uint32_t cappedTint = packColor(200u, 96u, 94u);
 
+    // The panel's numbers are thin text, so they use the game's colours unmuted.
+    bool hasNumberColors = true;
+    std::uint32_t numberFullTint = packColor(75u, 240u, 102u);
+    std::uint32_t numberReducedTint = packColor(255u, 224u, 100u);
+    std::uint32_t numberMinimalTint = packColor(255u, 152u, 51u);
+    std::uint32_t numberCappedTint = packColor(255u, 100u, 100u);
+
     std::uint32_t tintFor(caps::CapBand band, bool isRaised) const noexcept;
+    std::uint32_t numberTintFor(caps::CapBand band) const noexcept;
 };
 
 struct LoadedSettings {

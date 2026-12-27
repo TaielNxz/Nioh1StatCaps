@@ -3,6 +3,7 @@
 // screenshot: neither its input nor its output belong in Git.
 #include "FakeFramework.h"
 #include "FakeGame.h"
+#include "FakePanel.h"
 #include "TableCsv.h"
 #include "overlay/IndicatorOverlay.h"
 
@@ -64,7 +65,8 @@ int main(int argc, char** argv) {
     test::FakeFramework framework;
     framework.viewportWidth = static_cast<std::uint32_t>(std::atoi(argv[3]));
     framework.viewportHeight = static_cast<std::uint32_t>(std::atoi(argv[4]));
-    overlay::IndicatorOverlay indicators(framework.api, memory, ImageBase,
+    const FakeColorWriter writer(memory);
+    overlay::IndicatorOverlay indicators(framework.api, memory, writer, ImageBase,
                                          [](const std::string& line) { std::cout << line << "\n"; },
                                          [] { return overlay::IconSettings{}; });
     indicators.registerSurface();

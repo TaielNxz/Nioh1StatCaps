@@ -1,5 +1,6 @@
 #include "FakeFramework.h"
 #include "FakeGame.h"
+#include "FakePanel.h"
 #include "TestSupport.h"
 #include "overlay/IconRaster.h"
 #include "overlay/IconSettings.h"
@@ -28,11 +29,15 @@ struct Scene {
     FakeMemory memory = makeGame();
     FakeFramework framework;
     std::vector<std::string> log;
+    std::vector<std::string> numberLog;
     IconSettings settings;
     int settingsLoads = 0;
     MenuDimmer::TimePoint now{std::chrono::hours(1)};
-    IndicatorOverlay overlay{framework.api, memory, ImageBase,
-                             [this](const std::string& line) { log.push_back(line); },
+    FakeColorWriter writer{memory};
+    IndicatorOverlay overlay{framework.api, memory, writer, ImageBase,
+                             [this](const std::string& line) {
+                                 (line.rfind("numbers:", 0u) == 0u ? numberLog : log).push_back(line);
+                             },
                              [this] {
                                  ++settingsLoads;
                                  return settings;
@@ -147,6 +152,44 @@ void appliesTheSettings() {
     require(scene.firstTint() == packColor(4u, 5u, 6u) && scene.settingsLoads == 2, "Reopening must read them again");
 }
 
+void colorsThePanelNumbers() {
+    Scene scene;
+    addPanel(scene.memory);
+    scene.writeCurve(0x18u);
+    scene.setConfirmed(0u, 10);
+    scene.setPending(0u, 40);
+    setVisible(scene.memory, 0x6Bu, true);
+    setVisible(scene.memory, 0x81u, true);
+    scene.framework.renderFrame();
+    require(colorOf(scene.memory, 0x6Bu) == Defaults.numberCappedTint &&
+                colorOf(scene.memory, 0x81u) == Defaults.numberCappedTint && colorOf(scene.memory, 0x55u) == White,
+            "Expected a red new value and increase");
+    require(scene.numberLog.size() == 1u && scene.numberLog[0] == "numbers: texts found, drawn directly", "Wrong log");
+    scene.setPending(0u, 10);
+    scene.framework.renderFrame();
+    require(colorOf(scene.memory, 0x6Bu) == White && colorOf(scene.memory, 0x81u) == Blue,
+            "Taking the points back must restore the game's colours");
+}
+
+void leavesTheNumbersAloneWhenOff() {
+    Scene scene;
+    addPanel(scene.memory);
+    scene.settings.hasNumberColors = false;
+    scene.framework.renderFrame();
+    require(scene.writer.writes == 0 && scene.numberLog.empty() && !scene.framework.draws.empty(),
+            "Off must only affect the numbers");
+}
+
+void drawsIconsWithoutThePanel() {
+    Scene scene;
+    for (int frame = 0; frame < 300; ++frame) {
+        scene.framework.renderFrame();
+    }
+    require(scene.writer.writes == 0 && scene.framework.draws.size() == caps::EffectSources.size(),
+            "The icons must not depend on the panel");
+    require(scene.numberLog.size() == 1u, "An unknown panel must be reported once");
+}
+
 LoadedSettings parse(const std::string& text) {
     std::istringstream input(text);
     return parseIconSettings(input);
@@ -154,12 +197,17 @@ LoadedSettings parse(const std::string& text) {
 
 bool areEqual(const IconSettings& a, const IconSettings& b) {
     return a.colorMode == b.colorMode && a.idleTint == b.idleTint && a.fullTint == b.fullTint &&
-           a.reducedTint == b.reducedTint && a.minimalTint == b.minimalTint && a.cappedTint == b.cappedTint;
+           a.reducedTint == b.reducedTint && a.minimalTint == b.minimalTint && a.cappedTint == b.cappedTint &&
+           a.hasNumberColors == b.hasNumberColors && a.numberFullTint == b.numberFullTint &&
+           a.numberReducedTint == b.numberReducedTint && a.numberMinimalTint == b.numberMinimalTint &&
+           a.numberCappedTint == b.numberCappedTint;
 }
 
 void parsesSettings() {
     const LoadedSettings loaded = parse("\xEF\xBB\xBF; note\r\n\r\n COLORMODE = always \r\nIdleColor=#010203\r\n"
-                                        "FullColor=#0a0B0c\nReducedColor = #000001\nMinimalColor=#000002\nCappedColor=#000003");
+                                        "FullColor=#0a0B0c\nReducedColor = #000001\nMinimalColor=#000002\nCappedColor=#000003\n"
+                                        "NumberColors = Off\nNumberFullColor=#000004\nNumberReducedColor=#000005\n"
+                                        "NumberMinimalColor=#000006\nNumberCappedColor=#000007");
     IconSettings expected;
     expected.colorMode = ColorMode::Always;
     expected.idleTint = 0xFF030201u;
@@ -167,14 +215,20 @@ void parsesSettings() {
     expected.reducedTint = 0xFF010000u;
     expected.minimalTint = 0xFF020000u;
     expected.cappedTint = 0xFF030000u;
+    expected.hasNumberColors = false;
+    expected.numberFullTint = 0xFF040000u;
+    expected.numberReducedTint = 0xFF050000u;
+    expected.numberMinimalTint = 0xFF060000u;
+    expected.numberCappedTint = 0xFF070000u;
     require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
 }
 
 void keepsDefaultsForInvalidLines() {
     const LoadedSettings loaded = parse("IdleColor = #12345\nFullColor = red\nReducedColor = #GG0000\nColorMode = 1\n"
-                                        "Unknown = #000000\nCappedColor\nMinimalColor =\n=\nIdleColor = #+12345\n");
+                                        "Unknown = #000000\nCappedColor\nMinimalColor =\n=\nIdleColor = #+12345\n"
+                                        "NumberColors = yes\n");
     require(areEqual(loaded.settings, Defaults), "Invalid lines must keep the defaults");
-    require(loaded.report == "settings: 9 line(s) ignored, first at line 1", "Wrong report: " + loaded.report);
+    require(loaded.report == "settings: 10 line(s) ignored, first at line 1", "Wrong report: " + loaded.report);
 }
 
 void shipsTheDefaults() {
@@ -365,6 +419,9 @@ int main(int argc, char** argv) {
                            {"stays neutral until raised", staysNeutralUntilRaised},
                            {"ignores the game preview", ignoresTheGamePreview},
                            {"applies the settings", appliesTheSettings},
+                           {"colors the panel numbers", colorsThePanelNumbers},
+                           {"leaves the numbers alone when off", leavesTheNumbersAloneWhenOff},
+                           {"draws icons without the panel", drawsIconsWithoutThePanel},
                            {"parses settings", parsesSettings},
                            {"keeps defaults for invalid lines", keepsDefaultsForInvalidLines},
                            {"ships the defaults", shipsTheDefaults},

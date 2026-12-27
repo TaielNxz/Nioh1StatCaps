@@ -1,0 +1,80 @@
+#pragma once
+
+#include "caps/EffectCatalog.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// Texts of the level-up menu in Nioh 1: Complete Edition 1.24.8.0 (Steam, x64).
+// Found statically (section 10 of research/menu-subida-nivel.md) and checked in
+// game on 2026-12-27.
+namespace nioh::statcaps::game {
+
+// Component of a number: PanelColumnIds[column] + panelRow(effect). The columns
+// are the current value, the new value and the increase.
+constexpr std::array<std::uint32_t, 3> PanelColumnIds{0x55u, 0x6Bu, 0x81u};
+
+constexpr std::uint32_t panelRow(caps::Effect effect) noexcept {
+    switch (effect) {
+    case caps::Effect::Life:
+        return 0x00u;
+    case caps::Effect::Ki:
+        return 0x01u;
+    case caps::Effect::EquipWeight:
+        return 0x02u;
+    case caps::Effect::KiPulse:
+        return 0x09u;
+    case caps::Effect::NinjutsuPower:
+        return 0x0Bu;
+    case caps::Effect::NinjutsuCapacity:
+        return 0x0Cu;
+    case caps::Effect::OnmyoPower:
+        return 0x0Eu;
+    case caps::Effect::OnmyoCapacity:
+        return 0x0Fu;
+    case caps::Effect::GuardianSpiritBond:
+        return 0x11u;
+    case caps::Effect::YokaiRealmResistance:
+        return 0x14u;
+    }
+    return 0u;
+}
+
+// Global pointers used by 0xDD6C70 to turn a layout id into its resource.
+constexpr std::uintptr_t LayoutIndexRva = 0x1766128u;
+constexpr std::uintptr_t LayoutResourcesRva = 0x1766110u;
+constexpr std::size_t LayoutIndexTreeOffset = 0x50u;
+constexpr std::int32_t LayoutResourceCount = 0x149A;
+
+// Nodes of the two trees (std::map).
+constexpr std::size_t TreeLeftOffset = 0x00u;
+constexpr std::size_t TreeParentOffset = 0x08u;
+constexpr std::size_t TreeRightOffset = 0x10u;
+constexpr std::size_t TreeIsNilOffset = 0x19u;
+constexpr std::size_t LayoutIndexKeyOffset = 0x1Cu;
+constexpr std::size_t LayoutIndexValueOffset = 0x20u;
+constexpr std::size_t LayoutResourceKeyOffset = 0x20u;
+constexpr std::size_t LayoutResourceValueOffset = 0x28u;
+
+// Component names: [[resource + 0xD8] + 0x428].
+constexpr std::size_t ResourceNamesOffset = 0xD8u;
+constexpr std::size_t ResourceNamesDataOffset = 0x428u;
+
+// Panes on screen: a linked list in [[layout + 0x28] + 0x28].
+constexpr std::size_t LayoutViewOffset = 0x28u;
+constexpr std::size_t ViewContainerOffset = 0x28u;
+constexpr std::size_t ContainerFirstOffset = 0x28u;
+constexpr std::size_t ContainerEndOffset = 0x48u;
+constexpr std::size_t NodeNextOffset = 0x08u;
+constexpr std::size_t NodePaneOffset = 0x10u;
+
+// ktgl::scl::CTextBoxPane
+constexpr std::uintptr_t TextPaneVtableRva = 0x157EC78u;
+constexpr std::size_t PaneNameOffset = 0xA8u;
+constexpr std::size_t PaneFlagsOffset = 0xECu;
+constexpr std::uint32_t PaneHiddenFlag = 0x40u;
+constexpr std::uint32_t TextDirectFlag = 0x80000u;
+constexpr std::size_t TextColorOffset = 0x168u;
+
+} // namespace nioh::statcaps::game
