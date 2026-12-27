@@ -120,6 +120,31 @@ void addTalisman(Shapes& shapes, float x, float y, float width, float height) {
     shapes.push_back(erase(box(x + width * 0.2f, y + height * 0.45f, x + width * 0.8f, y + height * 0.55f)));
 }
 
+// Adds a cubic Bezier curve, without its first point.
+void addCurve(std::vector<Point>& points, Point control1, Point control2, Point end) {
+    constexpr int Steps = 16;
+    const Point start = points.back();
+    for (int step = 1; step <= Steps; ++step) {
+        const float t = static_cast<float>(step) / static_cast<float>(Steps);
+        const float u = 1.0f - t;
+        const auto blend = [&](float a, float b, float c, float d) {
+            return u * u * u * a + 3.0f * u * u * t * b + 3.0f * u * t * t * c + t * t * t * d;
+        };
+        points.push_back({blend(start.x, control1.x, control2.x, end.x), blend(start.y, control1.y, control2.y, end.y)});
+    }
+}
+
+Shape shield() {
+    std::vector<Point> points{{12.0f, 0.8f}};
+    addCurve(points, {15.0f, 3.0f}, {18.0f, 4.0f}, {21.8f, 4.0f});
+    addCurve(points, {22.0f, 13.0f}, {19.0f, 19.0f}, {12.0f, 23.2f});
+    // The left half mirrors the right one.
+    for (std::size_t index = points.size() - 1u; index-- > 1u;) {
+        points.push_back({GridSize - points[index].x, points[index].y});
+    }
+    return polygon(std::move(points));
+}
+
 // Later shapes paint over, or erase, the earlier ones.
 Shapes describeEffect(caps::Effect effect) {
     Shapes shapes;
@@ -152,14 +177,14 @@ Shapes describeEffect(caps::Effect effect) {
         addTalisman(shapes, 2.5f, 5.0f, 12.0f, 18.5f);
         break;
     case caps::Effect::GuardianSpiritBond:
-        shapes = {ellipse(9.0f, 6.5f, 2.7f, 3.8f), ellipse(15.0f, 6.5f, 2.7f, 3.8f), ellipse(3.8f, 11.5f, 2.5f, 3.3f),
-                  ellipse(20.2f, 11.5f, 2.5f, 3.3f), ellipse(12.0f, 17.0f, 6.0f, 5.0f)};
+        // Magatama: half a disc with a round head and a hollow under it.
+        shapes = {circle(9.5f, 12.0f, 11.0f), erase(box(-2.0f, 0.0f, 9.5f, 24.0f)), circle(9.5f, 6.6f, 5.6f),
+                  erase(circle(8.9f, 17.6f, 5.2f)), erase(circle(9.5f, 6.6f, 2.1f))};
         break;
     case caps::Effect::YokaiRealmResistance:
-        shapes = {polygon({{2.0f, 1.0f}, {8.5f, 7.5f}, {15.5f, 7.5f}, {22.0f, 1.0f}, {21.0f, 13.0f}, {12.0f, 23.0f},
-                           {3.0f, 13.0f}}),
-                  erase(polygon({{6.0f, 11.0f}, {10.5f, 13.5f}, {7.0f, 14.5f}})),
-                  erase(polygon({{18.0f, 11.0f}, {13.5f, 13.5f}, {17.0f, 14.5f}}))};
+        // Shield with a skull: head and jaw, then the eyes and the gap between the teeth.
+        shapes = {shield(), erase(ellipse(12.0f, 9.6f, 6.0f, 5.2f)), erase(box(9.0f, 12.0f, 15.0f, 17.6f, 0.8f)),
+                  circle(9.6f, 10.2f, 1.75f), circle(14.4f, 10.2f, 1.75f), box(11.4f, 14.6f, 12.6f, 17.7f)};
         break;
     }
     return shapes;

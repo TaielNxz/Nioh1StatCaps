@@ -52,8 +52,8 @@ A la derecha del «+1» aparece un icono por efecto, en este orden:
 | Fuerza | Peso máximo, Pulso de Ki (círculo con rayo) |
 | Habilidad | Potencia de ninjutsu (un shuriken), Pulso de Ki |
 | Destreza | Potencia de ninjutsu, capacidad de ninjutsu (dos shuriken) |
-| Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (máscara) |
-| Espíritu | Vínculo con el espíritu guardián (huella), potencia onmyo, reino yokai |
+| Magia | Potencia onmyo (un talismán), capacidad onmyo (dos talismanes), reino yokai (escudo con calavera) |
+| Espíritu | Vínculo con el espíritu guardián (magatama), potencia onmyo, reino yokai |
 
 Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de su lista, y el amarillo de la rareza «poco común»), más apagados para que un icono relleno no destaque más que los números.
 
