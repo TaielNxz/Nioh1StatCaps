@@ -1,0 +1,66 @@
+#pragma once
+
+#include "Nioh1UiFrameworkApi.h"
+#include "caps/CapCurve.h"
+#include "caps/EffectCatalog.h"
+#include "diagnostic/LevelUpCapture.h"
+#include "diagnostic/MemoryReader.h"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace nioh::statcaps::overlay {
+
+// Draws the cap icons while the level-up menu is open. Only reads game memory.
+// The framework calls it on the render thread. The object, the API table and the
+// log must outlive the registered surface, which is never removed.
+class IndicatorOverlay {
+public:
+    using Log = std::function<void(const std::string&)>;
+
+    IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
+                     const diagnostic::MemoryReader& memoryReader,
+                     std::uintptr_t gameImageBase,
+                     Log logWriter);
+
+    IndicatorOverlay(const IndicatorOverlay&) = delete;
+    IndicatorOverlay& operator=(const IndicatorOverlay&) = delete;
+
+    bool registerSurface();
+
+private:
+    struct Icon {
+        NiohUiTextureHandle texture = 0u;
+        std::uint32_t size = 0u;
+        std::uint32_t padding = 0u;
+    };
+
+    static void __cdecl onRender(NiohUiDrawContext* context, const NiohUiGameContext* game, void* self) noexcept;
+
+    void render(NiohUiDrawContext* context, const NiohUiGameContext& game);
+    bool prepareIcons(std::uint32_t iconSize);
+    bool createIcons(std::uint32_t iconSize);
+    void releaseIcons() noexcept;
+    bool prepareCurves(std::size_t statLimit);
+    void drawIndicators(NiohUiDrawContext* context, const diagnostic::PendingStats& pending);
+    void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
+    void reportState(const std::string& state);
+
+    const NiohUiFrameworkApiV1& api;
+    const diagnostic::MemoryReader& memory;
+    std::uintptr_t imageBase;
+    Log log;
+
+    std::vector<Icon> effectIcons;
+    std::uint32_t currentIconSize = 0u;
+    std::vector<caps::CapCurve> curves;
+    std::size_t curvesLimit = 0u;
+    int framesUntilRetry = 0;
+    std::string lastState;
+    int reportCount = 0;
+    bool hasFailed = false;
+};
+
+} // namespace nioh::statcaps::overlay

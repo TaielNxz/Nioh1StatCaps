@@ -7,6 +7,13 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Nioh1StatCaps requires Windows x64.")
 endif()
 
+set(NIOH_UI_FRAMEWORK_INCLUDE_DIR
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Nioh1UiFramework/include"
+    CACHE PATH "Directory of Nioh1UiFrameworkApi.h (read-only)")
+if(NOT EXISTS "${NIOH_UI_FRAMEWORK_INCLUDE_DIR}/Nioh1UiFrameworkApi.h")
+    message(FATAL_ERROR "Nioh1UiFrameworkApi.h not found in '${NIOH_UI_FRAMEWORK_INCLUDE_DIR}'.")
+endif()
+
 function(statcaps_configure target)
     target_compile_features(${target} PRIVATE cxx_std_17)
     target_compile_definitions(${target} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -24,6 +31,15 @@ add_library(StatCapsCore STATIC
 target_include_directories(StatCapsCore PUBLIC src)
 statcaps_configure(StatCapsCore)
 
+# Icons and their placement. Only needs the framework's C header.
+add_library(StatCapsOverlay STATIC
+    src/overlay/IconRaster.cpp
+    src/overlay/IndicatorLayout.cpp
+    src/overlay/IndicatorOverlay.cpp)
+target_include_directories(StatCapsOverlay PUBLIC "${NIOH_UI_FRAMEWORK_INCLUDE_DIR}")
+target_link_libraries(StatCapsOverlay PUBLIC StatCapsCore)
+statcaps_configure(StatCapsOverlay)
+
 # Windows access shared by the DLL and its tests.
 add_library(StatCapsNative STATIC
     native/HostIdentity.cpp
@@ -32,7 +48,12 @@ target_include_directories(StatCapsNative PUBLIC native)
 target_link_libraries(StatCapsNative PUBLIC StatCapsCore bcrypt)
 statcaps_configure(StatCapsNative)
 
-# Read-only diagnostic. Not the final mod.
+# The mod. It finds Nioh1UiFramework.dll at run time.
+add_library(Nioh1StatCaps MODULE native/OverlayModule.cpp)
+target_link_libraries(Nioh1StatCaps PRIVATE StatCapsNative StatCapsOverlay)
+statcaps_configure(Nioh1StatCaps)
+
+# Read-only diagnostic. Not part of the mod.
 add_library(Nioh1StatCapsDiagnostic MODULE native/DiagnosticModule.cpp)
 target_link_libraries(Nioh1StatCapsDiagnostic PRIVATE StatCapsNative)
 statcaps_configure(Nioh1StatCapsDiagnostic)
@@ -43,6 +64,16 @@ if(BUILD_TESTING)
     target_link_libraries(CapReport PRIVATE StatCapsCore)
     statcaps_configure(CapReport)
 
+    add_executable(OverlayPreview tools/OverlayPreview.cpp)
+    target_include_directories(OverlayPreview PRIVATE tests)
+    target_link_libraries(OverlayPreview PRIVATE StatCapsOverlay)
+    statcaps_configure(OverlayPreview)
+
+    add_executable(IndicatorOverlayTest tests/IndicatorOverlayTest.cpp)
+    target_link_libraries(IndicatorOverlayTest PRIVATE StatCapsOverlay)
+    statcaps_configure(IndicatorOverlayTest)
+    add_test(NAME IndicatorOverlayTest COMMAND IndicatorOverlayTest)
+
     add_executable(CapCurveTest tests/CapCurveTest.cpp)
     target_link_libraries(CapCurveTest PRIVATE StatCapsCore)
     statcaps_configure(CapCurveTest)
@@ -52,4 +83,11 @@ if(BUILD_TESTING)
     target_link_libraries(LevelUpCaptureTest PRIVATE StatCapsCore)
     statcaps_configure(LevelUpCaptureTest)
     add_test(NAME LevelUpCaptureTest COMMAND LevelUpCaptureTest)
+
+    add_executable(NativeTest tests/NativeTest.cpp)
+    target_link_libraries(NativeTest PRIVATE StatCapsNative)
+    statcaps_configure(NativeTest)
+    add_dependencies(NativeTest Nioh1StatCapsDiagnostic Nioh1StatCaps)
+    add_test(NAME NativeTest COMMAND NativeTest
+        $<TARGET_FILE:Nioh1StatCapsDiagnostic> $<TARGET_FILE:Nioh1StatCaps>)
 endif()

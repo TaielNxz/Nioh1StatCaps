@@ -1,0 +1,194 @@
+#include "overlay/IndicatorOverlay.h"
+
+#include "overlay/IconRaster.h"
+#include "overlay/IndicatorLayout.h"
+
+#include <array>
+#include <exception>
+#include <utility>
+
+namespace nioh::statcaps::overlay {
+
+namespace {
+
+constexpr int RetryFrames = 60;
+constexpr int MaxReports = 200;
+constexpr std::size_t EffectCount = static_cast<std::size_t>(caps::Effect::YokaiRealmResistance) + 1u;
+
+} // namespace
+
+IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
+                                   const diagnostic::MemoryReader& memoryReader,
+                                   std::uintptr_t gameImageBase,
+                                   Log logWriter)
+    : api(frameworkApi), memory(memoryReader), imageBase(gameImageBase), log(std::move(logWriter)) {}
+
+bool IndicatorOverlay::registerSurface() {
+    NiohUiSurfaceDescV1 surface{};
+    surface.struct_size = sizeof(surface);
+    surface.id = "nioh1statcaps.indicators";
+    surface.layer = NIOH_UI_LAYER_HUD;
+    surface.flags = NIOH_UI_SURFACE_HUD_PASSIVE | NIOH_UI_SURFACE_HIDE_ON_LOADING_OR_VIDEO;
+    surface.initially_visible = 1u;
+    surface.on_render = &IndicatorOverlay::onRender;
+    surface.user_data = this;
+    NiohUiSurfaceHandle handle = 0u;
+    return api.register_surface(&surface, &handle) != 0u;
+}
+
+void __cdecl IndicatorOverlay::onRender(NiohUiDrawContext* context,
+                                        const NiohUiGameContext* game,
+                                        void* self) noexcept {
+    auto* overlay = static_cast<IndicatorOverlay*>(self);
+    if (context == nullptr || game == nullptr || overlay == nullptr || overlay->hasFailed) {
+        return;
+    }
+    // Nothing may escape into the framework. After an error the icons stay off.
+    try {
+        overlay->render(context, *game);
+    } catch (const std::exception& error) {
+        overlay->hasFailed = true;
+        try {
+            overlay->reportState(std::string("STOPPED: ") + error.what());
+        } catch (...) {
+        }
+    } catch (...) {
+        overlay->hasFailed = true;
+    }
+}
+
+void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContext& game) {
+    std::uint32_t width = 0u;
+    std::uint32_t height = 0u;
+    api.draw_get_viewport(context, &width, &height);
+    if (width == 0u || height == 0u) {
+        return;
+    }
+    if (framesUntilRetry > 0) {
+        --framesUntilRetry;
+        return;
+    }
+    // Done before the menu opens, so that opening it does not cause a hitch.
+    if (!prepareIcons(IndicatorLayout(width, height).iconSize())) {
+        framesUntilRetry = RetryFrames;
+        return;
+    }
+
+    diagnostic::PendingStats pending;
+    const diagnostic::CaptureStatus status = diagnostic::capturePendingStats(memory, imageBase, pending);
+    if (status != diagnostic::CaptureStatus::Ok) {
+        curves.clear();
+        reportState(std::string("waiting: ") + diagnostic::describe(status));
+        return;
+    }
+    if (!prepareCurves(static_cast<std::size_t>(pending.statLimit))) {
+        framesUntilRetry = RetryFrames;
+        return;
+    }
+    if (game.is_common_window_open != 0u || game.is_pause_menu_open != 0u) {
+        reportState(game.is_common_window_open != 0u ? "hidden: game dialog open" : "hidden: pause menu open");
+        return;
+    }
+    drawIndicators(context, pending);
+    reportState("DRAWING: viewport " + std::to_string(width) + "x" + std::to_string(height) + ", stat limit " +
+                std::to_string(pending.statLimit));
+}
+
+bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
+    // The framework drops every texture if it loses the graphics device.
+    NiohUiTextureInfoV1 info{};
+    info.struct_size = sizeof(info);
+    if (iconSize == currentIconSize && !effectIcons.empty() &&
+        api.get_texture_info(effectIcons.back().texture, &info) != 0u) {
+        return true;
+    }
+    if ((api.get_capabilities() & NIOH_UI_CAP_RENDER_READY) == 0u) {
+        return false;
+    }
+    releaseIcons();
+    if (!createIcons(iconSize)) {
+        releaseIcons();
+        reportState("ERROR: icons could not be created");
+        return false;
+    }
+    currentIconSize = iconSize;
+    return true;
+}
+
+bool IndicatorOverlay::createIcons(std::uint32_t iconSize) {
+    const auto createIcon = [this](const IconImage& image) {
+        return Icon{api.create_texture_rgba(image.width, image.height, image.rgba.data()), image.width, image.padding};
+    };
+    for (std::size_t effect = 0u; effect < EffectCount; ++effect) {
+        effectIcons.push_back(createIcon(rasterizeEffect(static_cast<caps::Effect>(effect), iconSize)));
+        if (effectIcons.back().texture == 0u) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void IndicatorOverlay::releaseIcons() noexcept {
+    for (const Icon& icon : effectIcons) {
+        api.release_texture(icon.texture);
+    }
+    effectIcons.clear();
+    currentIconSize = 0u;
+}
+
+// The table is read again each time the menu opens.
+bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
+    if (!curves.empty() && curvesLimit == statLimit) {
+        return true;
+    }
+    curves.clear();
+    std::vector<std::uint8_t> table;
+    const diagnostic::CaptureStatus status = diagnostic::captureTable(memory, imageBase, table);
+    if (status != diagnostic::CaptureStatus::Ok) {
+        reportState(std::string("ERROR: ") + diagnostic::describe(status));
+        return false;
+    }
+    for (const caps::EffectSource& source : caps::EffectSources) {
+        curves.push_back(caps::makeCurve(table, source, statLimit));
+    }
+    curvesLimit = statLimit;
+    return true;
+}
+
+void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnostic::PendingStats& pending) {
+    std::uint32_t width = 0u;
+    std::uint32_t height = 0u;
+    api.draw_get_viewport(context, &width, &height);
+    const IndicatorLayout layout(width, height);
+
+    std::array<std::size_t, game::StatCount> drawnEffects{};
+    for (std::size_t index = 0u; index < caps::EffectSources.size(); ++index) {
+        const caps::EffectSource& source = caps::EffectSources[index];
+        const auto stat = static_cast<std::size_t>(source.stat);
+        const PixelPosition position = layout.iconPosition(stat, drawnEffects[stat]++);
+        const std::int32_t value = pending.stats[stat];
+        if (value <= 0 || value > pending.statLimit) {
+            continue;
+        }
+        const caps::CapBand band = curves[index].bandAt(static_cast<std::size_t>(value));
+        drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y, bandTint(band));
+    }
+}
+
+void IndicatorOverlay::drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const {
+    const int padding = static_cast<int>(icon.padding);
+    const float side = static_cast<float>(icon.size);
+    api.draw_image(context, icon.texture, static_cast<float>(x - padding), static_cast<float>(y - padding), side, side,
+                   tint);
+}
+
+void IndicatorOverlay::reportState(const std::string& state) {
+    if (state == lastState || reportCount >= MaxReports) {
+        return;
+    }
+    lastState = state;
+    ++reportCount;
+    log(state);
+}
+
+} // namespace nioh::statcaps::overlay
