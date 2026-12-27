@@ -116,6 +116,23 @@ WindowPhase readWindowPhase(const MemoryReader& memory,
 
 } // namespace
 
+std::optional<MenuObject> findMenuObject(const MemoryReader& memory, std::uintptr_t imageBase) noexcept {
+    std::uintptr_t menuManager = 0u;
+    std::uintptr_t menu = 0u;
+    std::uintptr_t vtable = 0u;
+    MenuObject object;
+    if (!readPointer(memory, imageBase + game::MenuManagerRva, menuManager) ||
+        !readPointer(memory, menuManager + game::LevelUpMenuSlot * sizeof(std::uintptr_t), menu) ||
+        !readPointer(memory, menu, vtable) || vtable != imageBase + game::LevelUpMenuVtableRva ||
+        !readValue(memory, menu + game::MenuStateOffset, object.state)) {
+        return std::nullopt;
+    }
+    if (!readValue(memory, menu + game::MenuLayoutOffset, object.layout)) {
+        object.layout = 0u;
+    }
+    return object;
+}
+
 const char* describe(CaptureStatus status) noexcept {
     switch (status) {
     case CaptureStatus::Ok:

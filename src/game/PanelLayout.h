@@ -77,4 +77,15 @@ constexpr std::uint32_t PaneHiddenFlag = 0x40u;
 constexpr std::uint32_t TextDirectFlag = 0x80000u;
 constexpr std::size_t TextColorOffset = 0x168u;
 
+// Position of any pane. Found statically (section 11 of the report) and checked in
+// game on 2026-12-27 (section 12).
+constexpr std::size_t PaneParentOffset = 0xB8u;
+constexpr std::size_t PaneScreenMatrixOffset = 0xC8u; // Pointers to 4x4 matrices
+constexpr std::size_t PaneLocalMatrixOffset = 0xD0u;
+constexpr std::size_t MatrixTranslationOffset = 0x30u;
+constexpr std::size_t PaneSizeOffset = 0xD8u;        // Two int16
+constexpr std::size_t PaneScaleOffset = 0xDCu;       // Two floats
+constexpr std::size_t PaneScreenScaleOffset = 0xE4u; // Two floats
+constexpr std::size_t PaneAnchorOffset = 0xF5u;      // One nibble per axis
+
 } // namespace nioh::statcaps::game

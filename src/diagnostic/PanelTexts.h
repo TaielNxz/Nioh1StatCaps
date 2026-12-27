@@ -2,6 +2,7 @@
 
 #include "caps/EffectCatalog.h"
 #include "diagnostic/MemoryReader.h"
+#include "diagnostic/MenuPanes.h"
 
 #include <array>
 #include <cstddef>
@@ -37,15 +38,10 @@ public:
     std::uintptr_t colorAddress(caps::Effect effect, Column column) const noexcept;
 
 private:
-    struct Text {
-        std::uintptr_t address = 0u;
-        std::uintptr_t name = 0u;
-    };
-
-    const Text& textOf(caps::Effect effect, Column column) const noexcept;
+    const PaneReference& textOf(caps::Effect effect, Column column) const noexcept;
 
     std::uintptr_t textVtable = 0u;
-    std::array<Text, caps::EffectCount * ColumnCount> texts{};
+    std::array<PaneReference, caps::EffectCount * ColumnCount> texts{};
 };
 
 } // namespace nioh::statcaps::diagnostic

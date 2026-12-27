@@ -99,9 +99,11 @@ void requireInactive(const std::filesystem::path& dll, const wchar_t* logName) {
 
 void staysInactiveOutsideTheGame() {
     const std::filesystem::path table = diagnosticDll.parent_path() / L"levelup-table.csv";
+    const std::filesystem::path panes = diagnosticDll.parent_path() / L"levelup-panes.csv";
     std::filesystem::remove(table);
+    std::filesystem::remove(panes);
     requireInactive(diagnosticDll, L"diagnostic.log");
-    require(!std::filesystem::exists(table), "Nothing may be captured outside the game");
+    require(!std::filesystem::exists(table) && !std::filesystem::exists(panes), "Nothing may be captured outside the game");
     requireInactive(overlayDll, L"Nioh1StatCaps.log");
 }
 

@@ -2,6 +2,7 @@
 #include "ProcessMemoryReader.h"
 #include "diagnostic/CaptureReport.h"
 #include "diagnostic/LevelUpCapture.h"
+#include "diagnostic/PaneRecorder.h"
 
 #include <windows.h>
 
@@ -18,8 +19,11 @@ namespace {
 
 using namespace nioh::statcaps;
 
-constexpr DWORD PollIntervalMs = 200u;
+// The positions are read more often, to notice the menu's animations.
+constexpr DWORD PanePollIntervalMs = 33u;
+constexpr ULONGLONG StatPollIntervalMs = 200u;
 constexpr int MaxStatRows = 500;
+constexpr std::uintmax_t MaxPaneBytes = 20u * 1024u * 1024u;
 
 class Diagnostic {
 public:
@@ -34,11 +38,20 @@ public:
             return;
         }
         writeLog("ACTIVE: waiting for the level-up menu");
-        while (!tableSaved || statRows < MaxStatRows) {
-            poll();
-            Sleep(PollIntervalMs);
+        const ULONGLONG start = GetTickCount64();
+        ULONGLONG nextStatPoll = start;
+        while (!tableSaved || statRows < MaxStatRows || isRecordingPanes) {
+            const ULONGLONG now = GetTickCount64();
+            if (isRecordingPanes) {
+                recordPanes(now - start);
+            }
+            if (now >= nextStatPoll) {
+                poll();
+                nextStatPoll = now + StatPollIntervalMs;
+            }
+            Sleep(PanePollIntervalMs);
         }
-        writeLog("FINISHED: row limit reached");
+        writeLog("FINISHED: limits reached");
     }
 
     void writeLog(const std::string& message) {
@@ -72,6 +85,30 @@ private:
         previousSnapshot = snapshot;
         if (isStable && isNew && statRows < MaxStatRows) {
             appendStats(snapshot);
+        }
+    }
+
+    void recordPanes(std::uint64_t timeMs) {
+        const int previousOpenings = panes.openings();
+        const std::string rows = panes.sample(timeMs);
+        if (panes.openings() != previousOpenings) {
+            writeLog("panes: recording opening " + std::to_string(panes.openings()));
+        }
+        if (rows.empty()) {
+            return;
+        }
+        if (!paneFile.is_open()) {
+            paneFile.open(directory / L"levelup-panes.csv", std::ios::binary | std::ios::trunc);
+            paneFile << diagnostic::PaneRecorder::csvHeader();
+        }
+        paneFile << rows << std::flush;
+        paneBytes += rows.size();
+        if (!paneFile) {
+            writeLog("ERROR: could not write levelup-panes.csv");
+            isRecordingPanes = false;
+        } else if (paneBytes > MaxPaneBytes) {
+            writeLog("panes: size limit reached");
+            isRecordingPanes = false;
         }
     }
 
@@ -131,6 +168,10 @@ private:
     std::optional<diagnostic::CaptureStatus> lastTableStatus;
     std::optional<diagnostic::StatSnapshot> previousSnapshot;
     std::optional<diagnostic::StatSnapshot> savedSnapshot;
+    diagnostic::PaneRecorder panes{memory, imageBase};
+    std::ofstream paneFile;
+    std::uintmax_t paneBytes = 0u;
+    bool isRecordingPanes = true;
     bool tableSaved = false;
     bool writeErrorLogged = false;
     int statRows = 0;

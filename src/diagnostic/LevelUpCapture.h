@@ -58,6 +58,14 @@ struct MenuStats {
     std::uintptr_t menuLayout = 0u; // Zero if unknown
 };
 
+// The menu in any state, from before it opens until it is destroyed.
+struct MenuObject {
+    std::uintptr_t layout = 0u; // Zero if unknown
+    std::int32_t state = 0;
+};
+
+std::optional<MenuObject> findMenuObject(const MemoryReader& memory, std::uintptr_t imageBase) noexcept;
+
 const char* describe(CaptureStatus status) noexcept;
 
 // Cheap enough for every frame. The confirmed stats may match the pending ones for

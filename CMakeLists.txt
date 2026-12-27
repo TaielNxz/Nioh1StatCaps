@@ -28,7 +28,9 @@ add_library(StatCapsCore STATIC
     src/caps/EffectCatalog.cpp
     src/diagnostic/CaptureReport.cpp
     src/diagnostic/LevelUpCapture.cpp
-    src/diagnostic/PanelTexts.cpp)
+    src/diagnostic/MenuPanes.cpp
+    src/diagnostic/PanelTexts.cpp
+    src/diagnostic/PaneRecorder.cpp)
 target_include_directories(StatCapsCore PUBLIC src)
 statcaps_configure(StatCapsCore)
 
@@ -96,6 +98,11 @@ if(BUILD_TESTING)
     target_link_libraries(LevelUpCaptureTest PRIVATE StatCapsCore)
     statcaps_configure(LevelUpCaptureTest)
     add_test(NAME LevelUpCaptureTest COMMAND LevelUpCaptureTest)
+
+    add_executable(PaneRecorderTest tests/PaneRecorderTest.cpp)
+    target_link_libraries(PaneRecorderTest PRIVATE StatCapsOverlay)
+    statcaps_configure(PaneRecorderTest)
+    add_test(NAME PaneRecorderTest COMMAND PaneRecorderTest)
 
     add_executable(NativeTest tests/NativeTest.cpp)
     target_link_libraries(NativeTest PRIVATE StatCapsNative)

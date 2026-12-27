@@ -141,7 +141,8 @@ No instala hooks, no llama a funciones del juego y no escribe en su memoria. Si 
 
 1. Abrir el menú de subida de nivel en un santuario y esperar un par de segundos en la página de las ocho estadísticas.
 2. Añadir un punto a cada estadística, de arriba abajo, con una pausa de un segundo entre uno y otro. No hace falta confirmar.
-3. Hacer una captura de pantalla, cancelar y cerrar el juego.
+3. Hacer una captura de pantalla a resolución completa.
+4. Quitar los puntos, salir del menú, abrirlo otra vez y cerrar el juego.
 
 **Resultado**, en la misma carpeta de la DLL:
 
@@ -149,6 +150,7 @@ No instala hooks, no llama a funciones del juego y no escribe en su memoria. Si 
 |---|---|
 | `diagnostic.log` | Estado: `ACTIVE`, `INACTIVE` con el motivo, `SAVED` o `ERROR` |
 | `levelup-table.csv` | Tabla completa: una fila por valor y una columna por offset |
+| `levelup-panes.csv` | Posición, tamaño y visibilidad de cada texto e imagen del menú, y sus cambios unas 30 veces por segundo |
 | `levelup-stats.csv` | Estadísticas confirmadas y pendientes, límite y parámetros del personaje, hasta 500 filas |
 
 Los CSV se reemplazan en la siguiente captura. Contienen datos del juego: no añadirlos a Git ni a paquetes.
