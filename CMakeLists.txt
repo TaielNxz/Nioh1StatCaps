@@ -34,11 +34,11 @@ statcaps_configure(StatCapsCore)
 # Icons and their placement. Only needs the framework's C header.
 add_library(StatCapsOverlay STATIC
     src/overlay/ConfirmedStats.cpp
-    src/overlay/HelpDimmer.cpp
     src/overlay/IconRaster.cpp
     src/overlay/IconSettings.cpp
     src/overlay/IndicatorLayout.cpp
-    src/overlay/IndicatorOverlay.cpp)
+    src/overlay/IndicatorOverlay.cpp
+    src/overlay/MenuDimmer.cpp)
 target_include_directories(StatCapsOverlay PUBLIC "${NIOH_UI_FRAMEWORK_INCLUDE_DIR}")
 target_link_libraries(StatCapsOverlay PUBLIC StatCapsCore)
 statcaps_configure(StatCapsOverlay)

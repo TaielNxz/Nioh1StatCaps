@@ -11,6 +11,7 @@ constexpr std::uintptr_t ImageBase = 0x140000000u;
 constexpr std::uintptr_t MenuManager = 0x10000000u;
 constexpr std::uintptr_t Menu = 0x11000000u;
 constexpr std::uintptr_t Help = 0x12000000u;
+constexpr std::uintptr_t Confirm = 0x13000000u;
 constexpr std::uintptr_t SaveData = 0x20000000u;
 constexpr std::uintptr_t Player = 0x30000000u;
 constexpr std::uintptr_t Params = 0x31000000u;
@@ -27,6 +28,7 @@ inline FakeMemory makeGame() {
     memory.map(MenuManager, 311u * 8u);
     memory.map(Menu, 0xC0u);
     memory.map(Help, 0x8B8u);
+    memory.map(Confirm, 0x88u);
     memory.map(SaveData, 0x169300u);
     memory.map(Player, 0x250u);
     memory.map(Params, 0xC00u);
@@ -43,6 +45,8 @@ inline FakeMemory makeGame() {
     memory.write(Menu + 0x60u, std::int32_t{3});
     memory.write(MenuManager + 0x2D0u, Help);
     memory.write(Help, ImageBase + 0x12520A0u);
+    memory.write(MenuManager + 0x4A0u, Confirm);
+    memory.write(Confirm, ImageBase + 0x12A3100u);
     memory.write(Player + 0x240u, Params);
     memory.write(Params + 0x9D8u, std::uint32_t{1234u});
     memory.write(DatabaseManager + 0x58u, Resource);

@@ -44,7 +44,7 @@ void blend(std::vector<float>& canvas, std::uint32_t canvasWidth, const test::Fa
 int main(int argc, char** argv) {
     std::vector<std::uint8_t> table;
     if ((argc != 21 && argc != 22) || !tools::loadTable(argv[1], table)) {
-        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 pending> <8 confirmed> [help]\n";
+        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 pending> <8 confirmed> [help|confirm]\n";
         return 2;
     }
     test::FakeMemory memory = makeGame();
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     }
 
     if (argc == 22) {
-        memory.write(Help + 0x60u, std::int32_t{2});
+        memory.write((std::string(argv[21]) == "confirm" ? Confirm : Help) + 0x60u, std::int32_t{2});
     }
 
     test::FakeFramework framework;

@@ -60,9 +60,13 @@ const char* describe(CaptureStatus status) noexcept;
 // an instant, while the game builds its preview.
 CaptureStatus captureMenuStats(const MemoryReader& memory, std::uintptr_t imageBase, MenuStats& stats) noexcept;
 
-// True from the moment the help starts to open until it starts to close. False if
-// its state cannot be read.
-bool isHelpOpen(const MemoryReader& memory, std::uintptr_t imageBase) noexcept;
+// Windows that the level-up menu opens on top of itself. They darken it from the
+// moment they start to open until they start to close.
+enum class WindowPhase { Closed, Shown, Closing };
+
+// Closed if the state cannot be read.
+WindowPhase helpPhase(const MemoryReader& memory, std::uintptr_t imageBase) noexcept;
+WindowPhase confirmPhase(const MemoryReader& memory, std::uintptr_t imageBase) noexcept;
 
 // Succeeds only while the level-up menu is open on its eight-stat page.
 CaptureStatus captureStats(const MemoryReader& memory, std::uintptr_t imageBase, StatSnapshot& snapshot);

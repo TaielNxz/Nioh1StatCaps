@@ -5,14 +5,14 @@
 
 namespace nioh::statcaps::overlay {
 
-// Darkens the icons together with the menu while the game's help is open. The
+// Darkens the icons together with the menu while a window covers it. The
 // final brightness was measured on screenshots. The duration is an approximation:
 // the game's own animation has not been measured.
-class HelpDimmer {
+class MenuDimmer {
 public:
     using TimePoint = std::chrono::steady_clock::time_point;
 
-    void update(bool isHelpOpen, TimePoint now) noexcept;
+    void update(bool isCovered, TimePoint now) noexcept;
 
     // Back to full brightness at once, for when the menu is not on screen.
     void reset() noexcept;

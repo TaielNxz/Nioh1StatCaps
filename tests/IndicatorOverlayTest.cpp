@@ -30,7 +30,7 @@ struct Scene {
     std::vector<std::string> log;
     IconSettings settings;
     int settingsLoads = 0;
-    HelpDimmer::TimePoint now{std::chrono::hours(1)};
+    MenuDimmer::TimePoint now{std::chrono::hours(1)};
     IndicatorOverlay overlay{framework.api, memory, ImageBase,
                              [this](const std::string& line) { log.push_back(line); },
                              [this] {
@@ -224,6 +224,27 @@ void dimsWithTheHelp() {
     require(scene.log.size() == 3u && scene.log[1].find("dimmed by the help") != std::string::npos, "Wrong log");
 }
 
+void staysBehindTheConfirmation() {
+    Scene scene;
+    const std::uint32_t bright = scene.firstTint();
+    const auto visibleIcons = [&](std::int32_t state) {
+        scene.memory.write(Confirm + 0x60u, state);
+        scene.now += std::chrono::seconds(1);
+        scene.framework.renderFrame();
+        for (const FakeFramework::Draw& draw : scene.framework.draws) {
+            require(state == 0 || draw.y + draw.height <= 377.0f, "An icon covers the box");
+        }
+        return scene.framework.draws.size();
+    };
+    require(visibleIcons(1) == 6u, "Only the four rows above the box may stay");
+    require(scene.framework.draws.front().tint != bright, "The visible icons must be dimmed");
+    require(visibleIcons(2) == 6u && visibleIcons(3) == 6u, "The covered icons must stay hidden");
+    require(scene.framework.draws.front().tint == bright, "The icons must recover while the box closes");
+    require(visibleIcons(4) == 6u, "The covered icons must wait until the box is gone");
+    require(visibleIcons(0) == caps::EffectSources.size(), "Every icon must return");
+    require(scene.log[1].find("behind the confirmation") != std::string::npos, "Wrong log");
+}
+
 void startsBrightWhenTheMenuReopens() {
     Scene scene;
     scene.memory.write(Help + 0x60u, std::int32_t{2});
@@ -349,6 +370,7 @@ int main(int argc, char** argv) {
                            {"ships the defaults", shipsTheDefaults},
                            {"draws only in the menu", drawsOnlyInTheMenu},
                            {"dims with the help", dimsWithTheHelp},
+                           {"stays behind the confirmation", staysBehindTheConfirmation},
                            {"starts bright when the menu reopens", startsBrightWhenTheMenuReopens},
                            {"ignores impossible values", ignoresImpossibleValues},
                            {"reads the table again when reopened", readsTheTableAgainWhenReopened},

@@ -94,6 +94,24 @@ CaptureStatus readStatsOnce(const MemoryReader& memory, std::uintptr_t imageBase
     return CaptureStatus::Ok;
 }
 
+WindowPhase readWindowPhase(const MemoryReader& memory,
+                            std::uintptr_t imageBase,
+                            std::size_t slot,
+                            std::uintptr_t vtableRva) noexcept {
+    std::uintptr_t menuManager = 0u;
+    std::uintptr_t window = 0u;
+    std::uintptr_t vtable = 0u;
+    std::int32_t state = game::WindowStateClosed;
+    if (!readPointer(memory, imageBase + game::MenuManagerRva, menuManager) ||
+        !readPointer(memory, menuManager + slot * sizeof(std::uintptr_t), window) ||
+        !readPointer(memory, window, vtable) || vtable != imageBase + vtableRva ||
+        !readValue(memory, window + game::MenuStateOffset, state) || state == game::WindowStateClosed) {
+        return WindowPhase::Closed;
+    }
+    return state == game::WindowStateOpening || state == game::WindowStateOpen ? WindowPhase::Shown
+                                                                              : WindowPhase::Closing;
+}
+
 } // namespace
 
 const char* describe(CaptureStatus status) noexcept {
@@ -136,16 +154,12 @@ CaptureStatus captureMenuStats(const MemoryReader& memory, std::uintptr_t imageB
     return CaptureStatus::Ok;
 }
 
-bool isHelpOpen(const MemoryReader& memory, std::uintptr_t imageBase) noexcept {
-    std::uintptr_t menuManager = 0u;
-    std::uintptr_t help = 0u;
-    std::uintptr_t vtable = 0u;
-    std::int32_t state = 0;
-    return readPointer(memory, imageBase + game::MenuManagerRva, menuManager) &&
-           readPointer(memory, menuManager + game::HelpMenuSlot * sizeof(std::uintptr_t), help) &&
-           readPointer(memory, help, vtable) && vtable == imageBase + game::HelpMenuVtableRva &&
-           readValue(memory, help + game::MenuStateOffset, state) &&
-           (state == game::HelpStateOpening || state == game::HelpStateOpen);
+WindowPhase helpPhase(const MemoryReader& memory, std::uintptr_t imageBase) noexcept {
+    return readWindowPhase(memory, imageBase, game::HelpMenuSlot, game::HelpMenuVtableRva);
+}
+
+WindowPhase confirmPhase(const MemoryReader& memory, std::uintptr_t imageBase) noexcept {
+    return readWindowPhase(memory, imageBase, game::ConfirmMenuSlot, game::ConfirmMenuVtableRva);
 }
 
 CaptureStatus captureStats(const MemoryReader& memory, std::uintptr_t imageBase, StatSnapshot& snapshot) {

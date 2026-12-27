@@ -22,6 +22,9 @@ public:
     // Top-left corner of the icon, without its outline and shadow.
     PixelPosition iconPosition(std::size_t statIndex, std::size_t effectIndex) const noexcept;
 
+    // True for the rows that the confirmation box covers.
+    static bool isBehindConfirm(std::size_t statIndex) noexcept;
+
 private:
     float scale = 0.0f;
     float originX = 0.0f;

@@ -28,8 +28,17 @@ constexpr std::int32_t MenuStateEditingStats = 3;
 // in game on 2026-12-27.
 constexpr std::size_t HelpMenuSlot = 0x5Au;
 constexpr std::uintptr_t HelpMenuVtableRva = 0x12520A0u;
-constexpr std::int32_t HelpStateOpening = 1;
-constexpr std::int32_t HelpStateOpen = 2;
+
+// Menu::YashiroConfirmWindow, the box that asks before levelling up. It is not
+// Menu::CommonWindow, used by most game dialogs. Same state offset. Found
+// statically (section 9 of the report) and checked in game on 2026-12-27.
+constexpr std::size_t ConfirmMenuSlot = 0x94u;
+constexpr std::uintptr_t ConfirmMenuVtableRva = 0x12A3100u;
+
+// States of both windows. Any other value means that it is closing.
+constexpr std::int32_t WindowStateClosed = 0;
+constexpr std::int32_t WindowStateOpening = 1;
+constexpr std::int32_t WindowStateOpen = 2;
 
 // Confirmed level and stats in save data: nine consecutive int32 values.
 constexpr std::size_t SaveLevelOffset = 0xAE5C4u;

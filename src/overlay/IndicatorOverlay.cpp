@@ -102,11 +102,13 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         reportState(game.is_common_window_open != 0u ? "hidden: game dialog open" : "hidden: pause menu open");
         return;
     }
-    const bool isDimmed = diagnostic::isHelpOpen(memory, imageBase);
-    dimmer.update(isDimmed, clock());
-    drawIndicators(context, stats);
+    const bool isHelpShown = diagnostic::helpPhase(memory, imageBase) == diagnostic::WindowPhase::Shown;
+    const diagnostic::WindowPhase confirm = diagnostic::confirmPhase(memory, imageBase);
+    const bool isConfirmShown = confirm == diagnostic::WindowPhase::Shown;
+    dimmer.update(isHelpShown || isConfirmShown, clock());
+    drawIndicators(context, stats, confirm != diagnostic::WindowPhase::Closed);
     reportState("DRAWING: viewport " + std::to_string(width) + "x" + std::to_string(height) + ", stat limit " +
-                std::to_string(stats.statLimit) + (isDimmed ? ", dimmed by the help" : ""));
+                std::to_string(stats.statLimit) + (isHelpShown ? ", dimmed by the help" : isConfirmShown ? ", behind the confirmation" : ""));
 }
 
 bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
@@ -170,7 +172,9 @@ bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
     return true;
 }
 
-void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats) {
+void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context,
+                                      const diagnostic::MenuStats& stats,
+                                      bool isConfirmVisible) {
     std::uint32_t width = 0u;
     std::uint32_t height = 0u;
     api.draw_get_viewport(context, &width, &height);
@@ -182,7 +186,8 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnost
         const auto stat = static_cast<std::size_t>(source.stat);
         const PixelPosition position = layout.iconPosition(stat, drawnEffects[stat]++);
         const std::int32_t value = stats.pending[stat];
-        if (value <= 0 || value > stats.statLimit) {
+        const bool isCovered = isConfirmVisible && IndicatorLayout::isBehindConfirm(stat);
+        if (isCovered || value <= 0 || value > stats.statLimit) {
             continue;
         }
         const caps::CapBand band = curves[index].bandAt(static_cast<std::size_t>(value));

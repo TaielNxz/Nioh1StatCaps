@@ -57,7 +57,7 @@ A la derecha del «+1» aparece un icono por efecto, en este orden:
 
 Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de su lista, y el amarillo de la rareza «poco común»), más apagados para que un icono relleno no destaque más que los números.
 
-Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda, igual que el resto del menú.
+Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda y con el cartel que confirma la subida, igual que el resto del menú. Con ese cartel también desaparecen los iconos que quedarían encima de él.
 
 ## Configuración
 

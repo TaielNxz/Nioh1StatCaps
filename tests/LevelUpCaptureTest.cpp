@@ -66,22 +66,27 @@ void readsMenuStatsEachFrame() {
             "Missing save data must be reported");
 }
 
-void detectsTheHelpWindow() {
-    FakeMemory memory = makeGame();
-    const auto isOpenInState = [&](std::int32_t state) {
-        memory.write(Help + 0x60u, state);
-        return isHelpOpen(memory, ImageBase);
-    };
-    require(!isOpenInState(0), "Closed help must not count as open");
-    require(isOpenInState(1) && isOpenInState(2), "Opening and open help must count as open");
-    require(!isOpenInState(3) && !isOpenInState(7), "Closing or unknown states must not count as open");
+void detectsWindowsOverTheMenu() {
+    using PhaseReader = WindowPhase (*)(const MemoryReader&, std::uintptr_t) noexcept;
+    const auto check = [](std::uintptr_t window, PhaseReader readPhase, PhaseReader readOther) {
+        FakeMemory memory = makeGame();
+        const auto phaseIn = [&](std::int32_t state) {
+            memory.write(window + 0x60u, state);
+            require(readOther(memory, ImageBase) == WindowPhase::Closed, "One window was taken for the other");
+            return readPhase(memory, ImageBase);
+        };
+        require(phaseIn(0) == WindowPhase::Closed, "Expected closed");
+        require(phaseIn(1) == WindowPhase::Shown && phaseIn(2) == WindowPhase::Shown, "Expected shown");
+        require(phaseIn(3) == WindowPhase::Closing && phaseIn(4) == WindowPhase::Closing, "Expected closing");
 
-    memory.write(Help + 0x60u, std::int32_t{2});
-    memory.write(Help, ImageBase + 0x1264A90u);
-    require(!isHelpOpen(memory, ImageBase), "Another object must not be taken for the help");
-    memory = makeGame();
-    memory.unmap(Help);
-    require(!isHelpOpen(memory, ImageBase), "Unreadable help must not count as open");
+        memory.write(window + 0x60u, std::int32_t{2});
+        memory.write(window, ImageBase + 0x1264A90u);
+        require(readPhase(memory, ImageBase) == WindowPhase::Closed, "Another object must be ignored");
+        memory.unmap(window);
+        require(readPhase(memory, ImageBase) == WindowPhase::Closed, "An unreadable window must count as closed");
+    };
+    check(Help, helpPhase, confirmPhase);
+    check(Confirm, confirmPhase, helpPhase);
 }
 
 void ignoresClosedOrForeignMenus() {
@@ -189,7 +194,7 @@ int main() {
     return test::runTests({{"reads confirmed and pending stats", readsConfirmedAndPendingStats},
                            {"raises limit only with both flags", raisesLimitOnlyWithBothFlags},
                            {"reads menu stats each frame", readsMenuStatsEachFrame},
-                           {"detects the help window", detectsTheHelpWindow},
+                           {"detects windows over the menu", detectsWindowsOverTheMenu},
                            {"ignores closed or foreign menus", ignoresClosedOrForeignMenus},
                            {"survives unreadable memory", survivesUnreadableMemory},
                            {"keeps stats without player", keepsStatsWithoutPlayer},

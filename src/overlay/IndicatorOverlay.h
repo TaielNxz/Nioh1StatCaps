@@ -6,7 +6,7 @@
 #include "diagnostic/LevelUpCapture.h"
 #include "diagnostic/MemoryReader.h"
 #include "overlay/ConfirmedStats.h"
-#include "overlay/HelpDimmer.h"
+#include "overlay/MenuDimmer.h"
 #include "overlay/IconSettings.h"
 
 #include <cstdint>
@@ -23,7 +23,7 @@ class IndicatorOverlay {
 public:
     using Log = std::function<void(const std::string&)>;
     using SettingsLoader = std::function<IconSettings()>;
-    using Clock = std::function<HelpDimmer::TimePoint()>;
+    using Clock = std::function<MenuDimmer::TimePoint()>;
 
     IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                      const diagnostic::MemoryReader& memoryReader,
@@ -51,7 +51,7 @@ private:
     bool createIcons(std::uint32_t iconSize);
     void releaseIcons() noexcept;
     bool prepareCurves(std::size_t statLimit);
-    void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats);
+    void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats, bool isConfirmVisible);
     void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
     void reportState(const std::string& state);
 
@@ -68,7 +68,7 @@ private:
     std::size_t curvesLimit = 0u;
     IconSettings settings;
     ConfirmedStats confirmedStats;
-    HelpDimmer dimmer;
+    MenuDimmer dimmer;
     int framesUntilRetry = 0;
     std::string lastState;
     int reportCount = 0;
