@@ -1,7 +1,5 @@
 #pragma once
 
-#include "caps/CapCurve.h"
-
 #include <cstddef>
 #include <cstdint>
 
@@ -29,8 +27,5 @@ private:
     float originX = 0.0f;
     float originY = 0.0f;
 };
-
-// Tint in the framework's order: red in the lowest byte, alpha in the highest.
-std::uint32_t bandTint(caps::CapBand band) noexcept;
 
 } // namespace nioh::statcaps::overlay

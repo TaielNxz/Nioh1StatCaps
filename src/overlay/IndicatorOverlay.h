@@ -5,7 +5,9 @@
 #include "caps/EffectCatalog.h"
 #include "diagnostic/LevelUpCapture.h"
 #include "diagnostic/MemoryReader.h"
+#include "overlay/ConfirmedStats.h"
 #include "overlay/HelpDimmer.h"
+#include "overlay/IconSettings.h"
 
 #include <cstdint>
 #include <functional>
@@ -20,12 +22,14 @@ namespace nioh::statcaps::overlay {
 class IndicatorOverlay {
 public:
     using Log = std::function<void(const std::string&)>;
+    using SettingsLoader = std::function<IconSettings()>;
     using Clock = std::function<HelpDimmer::TimePoint()>;
 
     IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                      const diagnostic::MemoryReader& memoryReader,
                      std::uintptr_t gameImageBase,
                      Log logWriter,
+                     SettingsLoader settingsLoader,
                      Clock clockSource = std::chrono::steady_clock::now);
 
     IndicatorOverlay(const IndicatorOverlay&) = delete;
@@ -47,7 +51,7 @@ private:
     bool createIcons(std::uint32_t iconSize);
     void releaseIcons() noexcept;
     bool prepareCurves(std::size_t statLimit);
-    void drawIndicators(NiohUiDrawContext* context, const diagnostic::PendingStats& pending);
+    void drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats);
     void drawIcon(NiohUiDrawContext* context, const Icon& icon, int x, int y, std::uint32_t tint) const;
     void reportState(const std::string& state);
 
@@ -55,12 +59,15 @@ private:
     const diagnostic::MemoryReader& memory;
     std::uintptr_t imageBase;
     Log log;
+    SettingsLoader loadSettings;
     Clock clock;
 
     std::vector<Icon> effectIcons;
     std::uint32_t currentIconSize = 0u;
     std::vector<caps::CapCurve> curves;
     std::size_t curvesLimit = 0u;
+    IconSettings settings;
+    ConfirmedStats confirmedStats;
     HelpDimmer dimmer;
     int framesUntilRetry = 0;
     std::string lastState;

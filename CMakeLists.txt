@@ -33,8 +33,10 @@ statcaps_configure(StatCapsCore)
 
 # Icons and their placement. Only needs the framework's C header.
 add_library(StatCapsOverlay STATIC
+    src/overlay/ConfirmedStats.cpp
     src/overlay/HelpDimmer.cpp
     src/overlay/IconRaster.cpp
+    src/overlay/IconSettings.cpp
     src/overlay/IndicatorLayout.cpp
     src/overlay/IndicatorOverlay.cpp)
 target_include_directories(StatCapsOverlay PUBLIC "${NIOH_UI_FRAMEWORK_INCLUDE_DIR}")
@@ -53,6 +55,7 @@ statcaps_configure(StatCapsNative)
 add_library(Nioh1StatCaps MODULE native/OverlayModule.cpp)
 target_link_libraries(Nioh1StatCaps PRIVATE StatCapsNative StatCapsOverlay)
 statcaps_configure(Nioh1StatCaps)
+configure_file(config/Nioh1StatCaps.ini Nioh1StatCaps.ini COPYONLY)
 
 # Read-only diagnostic. Not part of the mod.
 add_library(Nioh1StatCapsDiagnostic MODULE native/DiagnosticModule.cpp)
@@ -73,7 +76,8 @@ if(BUILD_TESTING)
     add_executable(IndicatorOverlayTest tests/IndicatorOverlayTest.cpp)
     target_link_libraries(IndicatorOverlayTest PRIVATE StatCapsOverlay)
     statcaps_configure(IndicatorOverlayTest)
-    add_test(NAME IndicatorOverlayTest COMMAND IndicatorOverlayTest)
+    add_test(NAME IndicatorOverlayTest COMMAND IndicatorOverlayTest
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/Nioh1StatCaps.ini")
 
     add_executable(CapCurveTest tests/CapCurveTest.cpp)
     target_link_libraries(CapCurveTest PRIVATE StatCapsCore)

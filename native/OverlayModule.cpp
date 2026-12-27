@@ -1,6 +1,7 @@
 #include "HostIdentity.h"
 #include "Nioh1UiFrameworkApi.h"
 #include "ProcessMemoryReader.h"
+#include "overlay/IconSettings.h"
 #include "overlay/IndicatorOverlay.h"
 
 #include <windows.h>
@@ -52,7 +53,17 @@ const NiohUiFrameworkApiV1* waitForFramework() {
     return nullptr;
 }
 
-void startOverlay(LogFile& log) {
+// Read each time the menu opens, so only a different result reaches the log.
+overlay::IconSettings loadSettings(const std::filesystem::path& file, LogFile& log, std::string& lastReport) {
+    const overlay::LoadedSettings loaded = overlay::loadIconSettings(file);
+    if (loaded.report != lastReport) {
+        lastReport = loaded.report;
+        log.write(loaded.report);
+    }
+    return loaded.settings;
+}
+
+void startOverlay(LogFile& log, const std::filesystem::path& settingsFile) {
     static const native::ProcessMemoryReader memory;
     const auto imageBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
     log.write("Nioh1StatCaps started (reads the game, never writes to it)");
@@ -69,8 +80,11 @@ void startOverlay(LogFile& log) {
     }
 
     // Never destroyed: the framework may call it until the process ends.
-    auto* overlay = new overlay::IndicatorOverlay(*api, memory, imageBase,
-                                                  [&log](const std::string& message) { log.write(message); });
+    auto* overlay = new overlay::IndicatorOverlay(
+        *api, memory, imageBase, [&log](const std::string& message) { log.write(message); },
+        [&log, settingsFile, lastReport = std::string()]() mutable {
+            return loadSettings(settingsFile, log, lastReport);
+        });
     if (!overlay->registerSurface()) {
         delete overlay;
         log.write("INACTIVE: the framework rejected the surface");
@@ -81,9 +95,10 @@ void startOverlay(LogFile& log) {
 
 DWORD WINAPI runOverlay(LPVOID module) noexcept {
     try {
-        auto* log = new LogFile(native::modulePath(module).parent_path() / L"Nioh1StatCaps.log");
+        const std::filesystem::path directory = native::modulePath(module).parent_path();
+        auto* log = new LogFile(directory / L"Nioh1StatCaps.log");
         try {
-            startOverlay(*log);
+            startOverlay(*log, directory / L"Nioh1StatCaps.ini");
         } catch (const std::exception& error) {
             log->write(std::string("STOPPED: ") + error.what());
         }

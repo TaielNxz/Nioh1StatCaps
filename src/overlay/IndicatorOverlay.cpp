@@ -21,11 +21,13 @@ IndicatorOverlay::IndicatorOverlay(const NiohUiFrameworkApiV1& frameworkApi,
                                    const diagnostic::MemoryReader& memoryReader,
                                    std::uintptr_t gameImageBase,
                                    Log logWriter,
+                                   SettingsLoader settingsLoader,
                                    Clock clockSource)
     : api(frameworkApi),
       memory(memoryReader),
       imageBase(gameImageBase),
       log(std::move(logWriter)),
+      loadSettings(std::move(settingsLoader)),
       clock(std::move(clockSource)) {}
 
 bool IndicatorOverlay::registerSurface() {
@@ -79,15 +81,20 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
         return;
     }
 
-    diagnostic::PendingStats pending;
-    const diagnostic::CaptureStatus status = diagnostic::capturePendingStats(memory, imageBase, pending);
+    diagnostic::MenuStats stats;
+    const diagnostic::CaptureStatus status = diagnostic::captureMenuStats(memory, imageBase, stats);
     if (status != diagnostic::CaptureStatus::Ok) {
         curves.clear();
+        confirmedStats.reset();
         dimmer.reset();
         reportState(std::string("waiting: ") + diagnostic::describe(status));
         return;
     }
-    if (!prepareCurves(static_cast<std::size_t>(pending.statLimit))) {
+    confirmedStats.update(stats.confirmed);
+    if (curves.empty()) {
+        settings = loadSettings();
+    }
+    if (!prepareCurves(static_cast<std::size_t>(stats.statLimit))) {
         framesUntilRetry = RetryFrames;
         return;
     }
@@ -97,9 +104,9 @@ void IndicatorOverlay::render(NiohUiDrawContext* context, const NiohUiGameContex
     }
     const bool isDimmed = diagnostic::isHelpOpen(memory, imageBase);
     dimmer.update(isDimmed, clock());
-    drawIndicators(context, pending);
+    drawIndicators(context, stats);
     reportState("DRAWING: viewport " + std::to_string(width) + "x" + std::to_string(height) + ", stat limit " +
-                std::to_string(pending.statLimit) + (isDimmed ? ", dimmed by the help" : ""));
+                std::to_string(stats.statLimit) + (isDimmed ? ", dimmed by the help" : ""));
 }
 
 bool IndicatorOverlay::prepareIcons(std::uint32_t iconSize) {
@@ -144,7 +151,7 @@ void IndicatorOverlay::releaseIcons() noexcept {
     currentIconSize = 0u;
 }
 
-// The table is read again each time the menu opens.
+// The table and the settings are read again each time the menu opens.
 bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
     if (!curves.empty() && curvesLimit == statLimit) {
         return true;
@@ -163,7 +170,7 @@ bool IndicatorOverlay::prepareCurves(std::size_t statLimit) {
     return true;
 }
 
-void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnostic::PendingStats& pending) {
+void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnostic::MenuStats& stats) {
     std::uint32_t width = 0u;
     std::uint32_t height = 0u;
     api.draw_get_viewport(context, &width, &height);
@@ -174,13 +181,13 @@ void IndicatorOverlay::drawIndicators(NiohUiDrawContext* context, const diagnost
         const caps::EffectSource& source = caps::EffectSources[index];
         const auto stat = static_cast<std::size_t>(source.stat);
         const PixelPosition position = layout.iconPosition(stat, drawnEffects[stat]++);
-        const std::int32_t value = pending.stats[stat];
-        if (value <= 0 || value > pending.statLimit) {
+        const std::int32_t value = stats.pending[stat];
+        if (value <= 0 || value > stats.statLimit) {
             continue;
         }
         const caps::CapBand band = curves[index].bandAt(static_cast<std::size_t>(value));
         drawIcon(context, effectIcons[static_cast<std::size_t>(source.effect)], position.x, position.y,
-                 dimmer.apply(bandTint(band)));
+                 dimmer.apply(settings.tintFor(band, value > confirmedStats.values()[stat])));
     }
 }
 

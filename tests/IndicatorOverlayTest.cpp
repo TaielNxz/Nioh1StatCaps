@@ -2,11 +2,14 @@
 #include "FakeGame.h"
 #include "TestSupport.h"
 #include "overlay/IconRaster.h"
+#include "overlay/IconSettings.h"
 #include "overlay/IndicatorLayout.h"
 #include "overlay/IndicatorOverlay.h"
 
 #include <cmath>
+#include <filesystem>
 #include <set>
+#include <sstream>
 
 namespace {
 
@@ -18,14 +21,23 @@ using test::FakeMemory;
 using test::require;
 
 constexpr std::size_t IconTextureCount = 10u;
+const IconSettings Defaults;
+std::filesystem::path shippedSettings;
 
 struct Scene {
     FakeMemory memory = makeGame();
     FakeFramework framework;
     std::vector<std::string> log;
+    IconSettings settings;
+    int settingsLoads = 0;
     HelpDimmer::TimePoint now{std::chrono::hours(1)};
     IndicatorOverlay overlay{framework.api, memory, ImageBase,
-                             [this](const std::string& line) { log.push_back(line); }, [this] { return now; }};
+                             [this](const std::string& line) { log.push_back(line); },
+                             [this] {
+                                 ++settingsLoads;
+                                 return settings;
+                             },
+                             [this] { return now; }};
 
     Scene() { require(overlay.registerSurface(), "Registration failed"); }
 
@@ -36,6 +48,13 @@ struct Scene {
             memory.write(Table + column + 88u * row, value);
             value = static_cast<std::uint16_t>(value + (row < 20u ? 4 : row < 40u ? 2 : 0));
         }
+    }
+
+    void setConfirmed(std::size_t stat, std::int32_t value) { memory.write(SaveData + 0xAE5C8u + 4u * stat, value); }
+
+    std::uint32_t firstTint() {
+        framework.renderFrame();
+        return framework.draws.front().tint;
     }
 
     void setPending(std::size_t stat, std::int32_t value) { memory.write(Menu + 0x74u + 4u * stat, value); }
@@ -74,10 +93,96 @@ void colorsFollowThePendingValue() {
         scene.framework.renderFrame();
         return scene.framework.draws.front().tint;
     };
-    require(firstTint(19) == bandTint(caps::CapBand::Full), "Expected green at 19");
-    require(firstTint(20) == bandTint(caps::CapBand::Reduced), "Expected yellow at 20");
-    require(firstTint(40) == bandTint(caps::CapBand::Capped), "Expected red at 40");
+    require(firstTint(19) == Defaults.fullTint, "Expected green at 19");
+    require(firstTint(20) == Defaults.reducedTint, "Expected yellow at 20");
+    require(firstTint(40) == Defaults.cappedTint, "Expected red at 40");
     require(scene.framework.draws.size() == caps::EffectSources.size(), "A capped effect only changes colour");
+}
+
+void staysNeutralUntilRaised() {
+    Scene scene;
+    scene.writeCurve(0x18u);
+    scene.setConfirmed(0u, 40);
+    scene.setPending(0u, 40);
+    require(scene.firstTint() == Defaults.idleTint, "An unraised stat must be neutral, even if capped");
+    scene.setPending(0u, 41);
+    require(scene.firstTint() == Defaults.cappedTint, "A raised stat must take its colour");
+    int colored = 0;
+    for (const FakeFramework::Draw& draw : scene.framework.draws) {
+        colored += draw.tint != Defaults.idleTint ? 1 : 0;
+    }
+    require(colored == 4, "Only Body and the already raised Magic may have colour");
+    scene.setPending(0u, 40);
+    require(scene.firstTint() == Defaults.idleTint, "Taking the points back must restore the neutral tone");
+}
+
+void ignoresTheGamePreview() {
+    Scene scene;
+    scene.setPending(0u, 15);
+    const std::uint32_t raised = scene.firstTint();
+    require(raised != Defaults.idleTint, "Expected a raised stat");
+    for (int preview = 0; preview < 20; ++preview) {
+        scene.setConfirmed(0u, 15);
+        require(scene.firstTint() == raised && scene.firstTint() == raised, "The preview must not cause a flicker");
+        scene.setConfirmed(0u, 10);
+        require(scene.firstTint() == raised, "The preview must not cause a flicker");
+    }
+    scene.setConfirmed(0u, 15);
+    for (int frame = 0; frame < 10; ++frame) {
+        scene.framework.renderFrame();
+    }
+    require(scene.firstTint() == Defaults.idleTint, "Confirmed points must become neutral");
+}
+
+void appliesTheSettings() {
+    Scene scene;
+    scene.settings.idleTint = packColor(1u, 2u, 3u);
+    require(scene.firstTint() == packColor(1u, 2u, 3u), "The neutral colour was not applied");
+    scene.settings.colorMode = ColorMode::Always;
+    scene.settings.fullTint = scene.settings.reducedTint = packColor(4u, 5u, 6u);
+    require(scene.firstTint() == packColor(1u, 2u, 3u) && scene.settingsLoads == 1, "Read once per opening");
+    scene.memory.write(Menu + 0x60u, std::int32_t{0});
+    scene.framework.renderFrame();
+    scene.memory.write(Menu + 0x60u, std::int32_t{3});
+    require(scene.firstTint() == packColor(4u, 5u, 6u) && scene.settingsLoads == 2, "Reopening must read them again");
+}
+
+LoadedSettings parse(const std::string& text) {
+    std::istringstream input(text);
+    return parseIconSettings(input);
+}
+
+bool areEqual(const IconSettings& a, const IconSettings& b) {
+    return a.colorMode == b.colorMode && a.idleTint == b.idleTint && a.fullTint == b.fullTint &&
+           a.reducedTint == b.reducedTint && a.minimalTint == b.minimalTint && a.cappedTint == b.cappedTint;
+}
+
+void parsesSettings() {
+    const LoadedSettings loaded = parse("\xEF\xBB\xBF; note\r\n\r\n COLORMODE = always \r\nIdleColor=#010203\r\n"
+                                        "FullColor=#0a0B0c\nReducedColor = #000001\nMinimalColor=#000002\nCappedColor=#000003");
+    IconSettings expected;
+    expected.colorMode = ColorMode::Always;
+    expected.idleTint = 0xFF030201u;
+    expected.fullTint = 0xFF0C0B0Au;
+    expected.reducedTint = 0xFF010000u;
+    expected.minimalTint = 0xFF020000u;
+    expected.cappedTint = 0xFF030000u;
+    require(areEqual(loaded.settings, expected) && loaded.report == "settings: loaded", "Wrong settings");
+}
+
+void keepsDefaultsForInvalidLines() {
+    const LoadedSettings loaded = parse("IdleColor = #12345\nFullColor = red\nReducedColor = #GG0000\nColorMode = 1\n"
+                                        "Unknown = #000000\nCappedColor\nMinimalColor =\n=\nIdleColor = #+12345\n");
+    require(areEqual(loaded.settings, Defaults), "Invalid lines must keep the defaults");
+    require(loaded.report == "settings: 9 line(s) ignored, first at line 1", "Wrong report: " + loaded.report);
+}
+
+void shipsTheDefaults() {
+    const LoadedSettings shipped = loadIconSettings(shippedSettings);
+    require(areEqual(shipped.settings, Defaults) && shipped.report == "settings: loaded",
+            "The shipped file must match the defaults");
+    const LoadedSettings missing = loadIconSettings(shippedSettings.parent_path() / "missing.ini");
+    require(areEqual(missing.settings, Defaults) && missing.report != shipped.report, "A missing file must be reported");
 }
 
 void drawsOnlyInTheMenu() {
@@ -151,7 +256,7 @@ void readsTheTableAgainWhenReopened() {
     scene.setPending(0u, 40);
     scene.memory.write(Menu + 0x60u, std::int32_t{3});
     scene.framework.renderFrame();
-    require(scene.framework.draws.front().tint == bandTint(caps::CapBand::Capped), "The table was not read again");
+    require(scene.framework.draws.front().tint == Defaults.cappedTint, "The table was not read again");
 }
 
 void recreatesIconsWhenNeeded() {
@@ -227,10 +332,21 @@ void drawsDistinctIconsWithinTheirCanvas() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "Usage: IndicatorOverlayTest <Nioh1StatCaps.ini>\n";
+        return 2;
+    }
+    shippedSettings = argv[1];
     return test::runTests({{"registers a passive surface", registersAPassiveSurface},
                            {"draws one icon per effect", drawsOneIconPerEffect},
                            {"colors follow the pending value", colorsFollowThePendingValue},
+                           {"stays neutral until raised", staysNeutralUntilRaised},
+                           {"ignores the game preview", ignoresTheGamePreview},
+                           {"applies the settings", appliesTheSettings},
+                           {"parses settings", parsesSettings},
+                           {"keeps defaults for invalid lines", keepsDefaultsForInvalidLines},
+                           {"ships the defaults", shipsTheDefaults},
                            {"draws only in the menu", drawsOnlyInTheMenu},
                            {"dims with the help", dimsWithTheHelp},
                            {"starts bright when the menu reopens", startsBrightWhenTheMenuReopens},

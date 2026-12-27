@@ -43,8 +43,8 @@ void blend(std::vector<float>& canvas, std::uint32_t canvasWidth, const test::Fa
 
 int main(int argc, char** argv) {
     std::vector<std::uint8_t> table;
-    if ((argc != 13 && argc != 14) || !tools::loadTable(argv[1], table)) {
-        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 stats> [help]\n";
+    if ((argc != 21 && argc != 22) || !tools::loadTable(argv[1], table)) {
+        std::cerr << "Usage: OverlayPreview <levelup-table.csv> <output.rgba> <width> <height> <8 pending> <8 confirmed> [help]\n";
         return 2;
     }
     test::FakeMemory memory = makeGame();
@@ -53,9 +53,11 @@ int main(int argc, char** argv) {
     }
     for (int stat = 0; stat < 8; ++stat) {
         memory.write(Menu + 0x74u + 4u * static_cast<std::uintptr_t>(stat), std::int32_t{std::atoi(argv[5 + stat])});
+        memory.write(SaveData + 0xAE5C8u + 4u * static_cast<std::uintptr_t>(stat),
+                     std::int32_t{std::atoi(argv[13 + stat])});
     }
 
-    if (argc == 14) {
+    if (argc == 22) {
         memory.write(Help + 0x60u, std::int32_t{2});
     }
 
@@ -63,7 +65,8 @@ int main(int argc, char** argv) {
     framework.viewportWidth = static_cast<std::uint32_t>(std::atoi(argv[3]));
     framework.viewportHeight = static_cast<std::uint32_t>(std::atoi(argv[4]));
     overlay::IndicatorOverlay indicators(framework.api, memory, ImageBase,
-                                         [](const std::string& line) { std::cout << line << "\n"; });
+                                         [](const std::string& line) { std::cout << line << "\n"; },
+                                         [] { return overlay::IconSettings{}; });
     indicators.registerSurface();
     framework.renderFrame();
 

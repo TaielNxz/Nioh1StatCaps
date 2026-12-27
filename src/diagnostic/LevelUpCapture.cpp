@@ -118,18 +118,19 @@ const char* describe(CaptureStatus status) noexcept {
     return "unknown";
 }
 
-CaptureStatus capturePendingStats(const MemoryReader& memory, std::uintptr_t imageBase, PendingStats& pending) noexcept {
+CaptureStatus captureMenuStats(const MemoryReader& memory, std::uintptr_t imageBase, MenuStats& stats) noexcept {
     std::uintptr_t menu = 0u;
     const CaptureStatus menuStatus = findEditingMenu(memory, imageBase, menu);
     if (menuStatus != CaptureStatus::Ok) {
         return menuStatus;
     }
-    if (!readValue(memory, menu + game::MenuPendingStatsOffset, pending.stats)) {
+    if (!readValue(memory, menu + game::MenuPendingStatsOffset, stats.pending)) {
         return CaptureStatus::MenuNotEditingStats;
     }
     std::uintptr_t saveData = 0u;
     if (!readPointer(memory, imageBase + game::SaveDataRva, saveData) ||
-        !readStatLimit(memory, saveData, pending.statLimit)) {
+        !readValue(memory, saveData + game::SaveStatsOffset, stats.confirmed) ||
+        !readStatLimit(memory, saveData, stats.statLimit)) {
         return CaptureStatus::SaveDataUnavailable;
     }
     return CaptureStatus::Ok;

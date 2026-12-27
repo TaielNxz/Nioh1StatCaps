@@ -20,6 +20,8 @@ Mod nativo para **Nioh 1: Complete Edition (Steam `1.24.8.0`, Windows x64)** que
 
 Cada efecto se compara con su propio mejor tramo: la mayor ganancia media en cinco puntos seguidos, desde 5 hasta el límite de la estadística.
 
+En reposo los iconos son blancos, como el texto del menú. Al subir una estadística, solo los suyos toman color según el nuevo valor, y vuelven a blanco si se quitan los puntos.
+
 | Color | Rendimiento de los puntos que quedan |
 |---|---|
 | Verde | 75 % o más |
@@ -57,11 +59,26 @@ Los colores siguen los tonos del texto del juego (`RED`, `GREEN` y `ORANGE` de s
 
 Se dibujan por código al tamaño exacto de la pantalla, sin archivos de imagen. Se ocultan mientras hay un diálogo del juego abierto y se oscurecen al 44 % con la ventana de ayuda, igual que el resto del menú.
 
+## Configuración
+
+`Nioh1StatCaps.ini`, junto a la DLL, permite cambiar los iconos con el juego abierto: se vuelve a leer cada vez que se abre el menú de subida de nivel.
+
+| Clave | Valor por defecto | Uso |
+|---|---|---|
+| `ColorMode` | `Raised` | `Raised`: solo toma color la estadística que se sube. `Always`: color siempre |
+| `IdleColor` | `#DEDCD6` | Sin subir la estadística |
+| `FullColor` | `#60B26C` | 75 % o más |
+| `ReducedColor` | `#C8B060` | Del 25 % al 75 % |
+| `MinimalColor` | `#CC8648` | Menos del 25 % |
+| `CappedColor` | `#C8605E` | No vuelve a subir |
+
+Sin el archivo, o si un valor no es válido, se usan los valores por defecto. El registro indica la primera línea ignorada.
+
 ## Instalar
 
 Requiere NiohNativeModLoader y `Nioh1UiFramework` con la API 1. Sin el framework, el mod queda inactivo. No instala hooks ni escribe en la memoria del juego.
 
-- **Instalar:** con Nioh cerrado, copiar solo `Nioh1StatCaps.dll` a `mods/Nioh1StatCaps/` dentro de la carpeta del juego.
+- **Instalar:** con Nioh cerrado, copiar `Nioh1StatCaps.dll` y `Nioh1StatCaps.ini` a `mods/Nioh1StatCaps/` dentro de la carpeta del juego.
 - **Comprobar:** `Nioh1StatCaps.log`, en esa carpeta, muestra `ACTIVE`, `DRAWING` o `INACTIVE` con el motivo.
 - **Retirar:** con Nioh cerrado, borrar la carpeta `mods/Nioh1StatCaps`.
 
@@ -77,7 +94,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-Las DLL quedan en `build/release/`: `Nioh1StatCaps.dll` es el mod y `Nioh1StatCapsDiagnostic.dll`, la herramienta de captura. La cabecera del framework se toma de `../Nioh1UiFramework/include`; se puede cambiar con `NIOH_UI_FRAMEWORK_INCLUDE_DIR`.
+Las DLL quedan en `build/release/`: `Nioh1StatCaps.dll` es el mod, `Nioh1StatCaps.ini` su configuración y `Nioh1StatCapsDiagnostic.dll`, la herramienta de captura. La cabecera del framework se toma de `../Nioh1UiFramework/include`; se puede cambiar con `NIOH_UI_FRAMEWORK_INCLUDE_DIR`.
 
 ## Diagnóstico
 

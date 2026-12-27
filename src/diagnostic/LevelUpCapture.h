@@ -48,16 +48,17 @@ struct StatSnapshot {
     }
 };
 
-struct PendingStats {
-    std::array<std::int32_t, game::StatCount> stats{};
+struct MenuStats {
+    std::array<std::int32_t, game::StatCount> pending{};
+    std::array<std::int32_t, game::StatCount> confirmed{};
     std::int32_t statLimit = 0;
 };
 
 const char* describe(CaptureStatus status) noexcept;
 
-// Values being edited in the open menu. Cheap enough for every frame, and not
-// affected by the game's preview because it does not use the confirmed stats.
-CaptureStatus capturePendingStats(const MemoryReader& memory, std::uintptr_t imageBase, PendingStats& pending) noexcept;
+// Cheap enough for every frame. The confirmed stats may match the pending ones for
+// an instant, while the game builds its preview.
+CaptureStatus captureMenuStats(const MemoryReader& memory, std::uintptr_t imageBase, MenuStats& stats) noexcept;
 
 // True from the moment the help starts to open until it starts to close. False if
 // its state cannot be read.

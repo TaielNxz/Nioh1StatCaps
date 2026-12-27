@@ -50,17 +50,19 @@ void raisesLimitOnlyWithBothFlags() {
             "Both flags must raise the limit");
 }
 
-void readsOnlyPendingStatsEachFrame() {
+void readsMenuStatsEachFrame() {
     FakeMemory memory = makeGame();
-    PendingStats pending;
-    require(capturePendingStats(memory, ImageBase, pending) == CaptureStatus::Ok, "Capture failed");
-    require(pending.stats[0] == 10 && pending.stats[6] == 17 && pending.statLimit == 99, "Wrong pending stats");
+    MenuStats stats;
+    require(captureMenuStats(memory, ImageBase, stats) == CaptureStatus::Ok, "Capture failed");
+    require(stats.pending[0] == 10 && stats.pending[6] == 17 && stats.confirmed[6] == 16 &&
+                stats.statLimit == 99,
+            "Wrong menu stats");
     memory.write(Menu + 0x60u, std::int32_t{0});
-    require(capturePendingStats(memory, ImageBase, pending) == CaptureStatus::MenuNotEditingStats,
+    require(captureMenuStats(memory, ImageBase, stats) == CaptureStatus::MenuNotEditingStats,
             "A closed menu must be rejected");
     memory = makeGame();
     memory.unmap(SaveData);
-    require(capturePendingStats(memory, ImageBase, pending) == CaptureStatus::SaveDataUnavailable,
+    require(captureMenuStats(memory, ImageBase, stats) == CaptureStatus::SaveDataUnavailable,
             "Missing save data must be reported");
 }
 
@@ -186,7 +188,7 @@ void alignsStatRowsWithHeader() {
 int main() {
     return test::runTests({{"reads confirmed and pending stats", readsConfirmedAndPendingStats},
                            {"raises limit only with both flags", raisesLimitOnlyWithBothFlags},
-                           {"reads only pending stats each frame", readsOnlyPendingStatsEachFrame},
+                           {"reads menu stats each frame", readsMenuStatsEachFrame},
                            {"detects the help window", detectsTheHelpWindow},
                            {"ignores closed or foreign menus", ignoresClosedOrForeignMenus},
                            {"survives unreadable memory", survivesUnreadableMemory},
