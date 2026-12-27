@@ -1,0 +1,68 @@
+#pragma once
+
+#include "diagnostic/MemoryReader.h"
+#include "game/LevelUpLayout.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace nioh::statcaps::diagnostic {
+
+enum class CaptureStatus {
+    Ok,
+    MenuNotCreated,
+    UnexpectedMenuObject,
+    MenuNotEditingStats,
+    SaveDataUnavailable,
+    TableUnavailable,
+    TableEmpty,
+    ChangedDuringCapture
+};
+
+struct StatValues {
+    std::int32_t level = 0;
+    std::array<std::int32_t, game::StatCount> stats{};
+
+    bool operator==(const StatValues& other) const noexcept {
+        return level == other.level && stats == other.stats;
+    }
+};
+
+// Offsets relative to [player + 0x240]. Several meanings are still unknown, so
+// they are recorded by offset to be compared with the game's screen.
+constexpr std::array<std::size_t, 11> ParamOffsets{
+    0x9D8u, 0x9DCu, 0xAACu, 0xAB0u, 0xB24u, 0xB2Cu, 0xB4Cu, 0xB50u, 0xB54u, 0xB60u, 0xB64u};
+
+struct StatSnapshot {
+    StatValues confirmed;
+    StatValues pending;
+    std::int32_t statLimit = 0;
+    std::optional<std::array<std::uint32_t, ParamOffsets.size()>> params;
+
+    bool operator==(const StatSnapshot& other) const noexcept {
+        return confirmed == other.confirmed && pending == other.pending &&
+               statLimit == other.statLimit && params == other.params;
+    }
+};
+
+struct PendingStats {
+    std::array<std::int32_t, game::StatCount> stats{};
+    std::int32_t statLimit = 0;
+};
+
+const char* describe(CaptureStatus status) noexcept;
+
+// Values being edited in the open menu. Cheap enough for every frame, and not
+// affected by the game's preview because it does not use the confirmed stats.
+CaptureStatus capturePendingStats(const MemoryReader& memory, std::uintptr_t imageBase, PendingStats& pending) noexcept;
+
+// Succeeds only while the level-up menu is open on its eight-stat page.
+CaptureStatus captureStats(const MemoryReader& memory, std::uintptr_t imageBase, StatSnapshot& snapshot);
+
+// Copies the whole table. Reads it twice and rejects it if both copies differ.
+CaptureStatus captureTable(const MemoryReader& memory, std::uintptr_t imageBase, std::vector<std::uint8_t>& table);
+
+} // namespace nioh::statcaps::diagnostic
